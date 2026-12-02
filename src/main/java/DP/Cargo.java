@@ -42,6 +42,13 @@ public class Cargo {
         return cambiarEstadoDP(conexion);
     }
 
+    public boolean eliminarDP(Connection conexion) throws SQLException {
+        if (esVacio(this.idRol)) {
+            throw new IllegalArgumentException("El código del cargo es obligatorio.");
+        }
+        return CargoMD.eliminar(conexion, getIdRol());
+    }
+
     public static List<Cargo> consultarTodosDP(Connection conexion) throws SQLException {
         return CargoMD.consultarTodos(conexion);
     }
