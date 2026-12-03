@@ -15,7 +15,7 @@ public class Cargo {
     public Cargo() {
         this.rolEstado = "ACT";
     }
-
+//prueba GABs
     public Cargo(String idRol, String rolDescripcion, String rolEstado) {
         setIdRol(idRol);
         setRolDescripcion(rolDescripcion);
