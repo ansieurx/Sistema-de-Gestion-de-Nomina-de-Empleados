@@ -33,6 +33,8 @@ public class Departamento {
     }
 
     public boolean registrarDP(Connection conexion) throws SQLException {
+        // Los departamentos se crean sin responsable; este se asigna al editar.
+        setIdEmpleadoResponsable(null);
         validarDatos();
         return DepartamentoMD.insertar(conexion, this);
     }

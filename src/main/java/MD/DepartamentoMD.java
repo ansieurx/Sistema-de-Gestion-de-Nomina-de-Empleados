@@ -60,7 +60,7 @@ public class DepartamentoMD {
         List<Departamento> lista = new ArrayList<>();
         String sql = "SELECT d.IDDEPARTAMENTOS, d.DEPNOMBRE, d.DEPCENTROCOSTOS, "
                 + "d.IDEMPLEADO_RESPONSABLE, d.DEPTELEFONO, d.DEPMAIL, d.DEPESTADO, "
-                + "TRIM(COALESCE(e.EMPNOMBRE, '') || ' ' || COALESCE(e.EMPAPELLIDO, '')) AS NOMBRE_RESPONSABLE "
+                + "TRIM(COALESCE(e.EMPNOMBRE1, '') || ' ' || COALESCE(e.EMPAPELLIDO1, '')) AS NOMBRE_RESPONSABLE "
                 + "FROM DEPARTAMENTOS d "
                 + "LEFT JOIN EMPLEADOS e ON d.IDEMPLEADO_RESPONSABLE = e.IDEMPLEADO "
                 + "ORDER BY d.IDDEPARTAMENTOS";

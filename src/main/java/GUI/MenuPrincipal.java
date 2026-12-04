@@ -69,7 +69,7 @@ public class MenuPrincipal extends JFrame {
         btnDepartamentos.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                mostrarModuloEnConstruccion("Gestión de Departamentos");
+                new VentanaDepartamentos(sesion).setVisible(true);
             }
         });
 
@@ -77,7 +77,7 @@ public class MenuPrincipal extends JFrame {
         btnColaboradores.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                mostrarModuloEnConstruccion("Gestión de Colaboradores");
+                new VentanaEmpleados(sesion).setVisible(true);
             }
         });
 

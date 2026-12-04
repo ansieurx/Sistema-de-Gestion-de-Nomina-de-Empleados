@@ -1,5 +1,8 @@
 package DP;
 
+import MD.EmpleadoMD;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.Arrays;
@@ -135,6 +138,25 @@ public class Empleado {
 
     public boolean estaActivo() {
         return "ACT".equalsIgnoreCase(getEmpEstado());
+    }
+
+    public boolean registrarDP(Connection conexion) throws SQLException {
+        validarDatos();
+        return EmpleadoMD.insertar(conexion, this);
+    }
+
+    public boolean actualizarDP(Connection conexion) throws SQLException {
+        validarDatos();
+        return EmpleadoMD.actualizar(conexion, this);
+    }
+
+    public boolean eliminarDP(Connection conexion) throws SQLException {
+        if (esVacio(idEmpleado)) throw new IllegalArgumentException("El código del empleado es obligatorio.");
+        return EmpleadoMD.eliminar(conexion, getIdEmpleado());
+    }
+
+    public static List<Empleado> consultarTodosDP(Connection conexion) throws SQLException {
+        return EmpleadoMD.consultarTodos(conexion);
     }
 
     public String getIdEmpleado() {
@@ -327,6 +349,13 @@ public class Empleado {
 
     public void setNombreDepartamento(String nombreDepartamento) {
         this.nombreDepartamento = nombreDepartamento;
+    }
+
+    @Override
+    public String toString() {
+        return ((getEmpNombre1() == null ? "" : getEmpNombre1()) + " "
+                + (getEmpApellido1() == null ? "" : getEmpApellido1()) + " ("
+                + (getIdEmpleado() == null ? "" : getIdEmpleado()) + ")").trim();
     }
 
     @Override
