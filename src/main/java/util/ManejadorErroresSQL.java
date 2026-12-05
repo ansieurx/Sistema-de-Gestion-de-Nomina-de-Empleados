@@ -31,7 +31,7 @@ public class ManejadorErroresSQL {
             case "42501":
                 return "Acceso denegado: su perfil de usuario no tiene permisos para realizar esta acción.";
             case "28P01":
-                return "Usuario o contraseña incorrectos.";
+                return "Credenciales inválidas";
             default:
                 if (estadoSql.startsWith("08")) {
                     return "No se pudo establecer conexión con el servidor de base de datos. Verifique su conexión a internet.";
@@ -54,7 +54,10 @@ public class ManejadorErroresSQL {
         if (mensajeMayus.contains("UQ_EMPLEADOS_CEDULA")) {
             return "Ya existe un colaborador registrado con ese número de cédula.";
         }
-        if (mensajeMayus.contains("UQ_EMPLEADOS_MAIL") || mensajeMayus.contains("DEPMAIL")) {
+        if (mensajeMayus.contains("UQ_EMPLEADOS_MAIL")) {
+            return "El correo ya está registrado";
+        }
+        if (mensajeMayus.contains("DEPMAIL")) {
             return "El correo electrónico ingresado ya está registrado en el sistema.";
         }
         if (mensajeMayus.contains("UQ_DEP_NOMBRE")) {
@@ -97,10 +100,18 @@ public class ManejadorErroresSQL {
         if (mensajeMayus.contains("FK_EMPLEADO_OCUPA_ROLES")) {
             return "No se puede eliminar este cargo porque tiene colaboradores asignados. Cámbielo a estado Inactivo (INAC).";
         }
+        if (mensajeMayus.contains("DEPARTAMENTOS") || mensajeMayus.contains("FK_EMPLEADO_PERTENECE")) {
+            return "No se puede eliminar este departamento porque tiene colaboradores asignados.";
+        }
         return "No se puede completar la operación porque el registro está vinculado a otros datos del sistema.";
     }
 
     private static String limpiarMensajeTrigger(String mensaje) {
+        String mensajeMayus = mensaje.toUpperCase(Locale.ROOT);
+        if (mensajeMayus.contains("DEPARTAMENTO")
+                && (mensajeMayus.contains("COLABORADOR") || mensajeMayus.contains("EMPLEADO"))) {
+            return "No se puede eliminar este departamento porque tiene colaboradores asignados.";
+        }
         String primeraLinea = mensaje.split("\\R", 2)[0].trim();
         if (primeraLinea.startsWith("ERROR:")) {
             primeraLinea = primeraLinea.substring("ERROR:".length()).trim();

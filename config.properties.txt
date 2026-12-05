@@ -1,0 +1,4 @@
+db.host=aws-0-us-west-2.pooler.supabase.com
+db.puerto=5432
+db.nombre=postgres
+db.sufijo_proyecto=wgupsxwqmalcudnisosx

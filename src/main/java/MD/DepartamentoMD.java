@@ -15,6 +15,7 @@ public class DepartamentoMD {
     }
 
     public static boolean insertar(Connection conexion, Departamento departamento) throws SQLException {
+        validarEmpleadoUnicoDepartamento(conexion, departamento);
         String sql = "INSERT INTO DEPARTAMENTOS "
                 + "(IDDEPARTAMENTOS, DEPNOMBRE, DEPCENTROCOSTOS, IDEMPLEADO_RESPONSABLE, DEPTELEFONO, DEPMAIL, DEPESTADO) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?)";
@@ -32,6 +33,7 @@ public class DepartamentoMD {
     }
 
     public static boolean actualizar(Connection conexion, Departamento departamento) throws SQLException {
+        validarEmpleadoUnicoDepartamento(conexion, departamento);
         String sql = "UPDATE DEPARTAMENTOS SET DEPNOMBRE = ?, DEPCENTROCOSTOS = ?, "
                 + "IDEMPLEADO_RESPONSABLE = ?, DEPTELEFONO = ?, DEPMAIL = ?, DEPESTADO = ? "
                 + "WHERE IDDEPARTAMENTOS = ?";
@@ -60,7 +62,7 @@ public class DepartamentoMD {
         List<Departamento> lista = new ArrayList<>();
         String sql = "SELECT d.IDDEPARTAMENTOS, d.DEPNOMBRE, d.DEPCENTROCOSTOS, "
                 + "d.IDEMPLEADO_RESPONSABLE, d.DEPTELEFONO, d.DEPMAIL, d.DEPESTADO, "
-                + "TRIM(COALESCE(e.EMPNOMBRE, '') || ' ' || COALESCE(e.EMPAPELLIDO, '')) AS NOMBRE_RESPONSABLE "
+                + "TRIM(COALESCE(e.EMPNOMBRE1, '') || ' ' || COALESCE(e.EMPAPELLIDO1, '')) AS NOMBRE_RESPONSABLE "
                 + "FROM DEPARTAMENTOS d "
                 + "LEFT JOIN EMPLEADOS e ON d.IDEMPLEADO_RESPONSABLE = e.IDEMPLEADO "
                 + "ORDER BY d.IDDEPARTAMENTOS";
@@ -81,6 +83,31 @@ public class DepartamentoMD {
             }
         }
         return lista;
+    }
+
+    private static void validarEmpleadoUnicoDepartamento(Connection conexion, Departamento departamento)
+            throws SQLException {
+        String idResponsable = departamento.getIdEmpleadoResponsable();
+        if (idResponsable == null || idResponsable.trim().isEmpty()) {
+            return;
+        }
+        String idDepartamento = departamento.getIdDepartamentos();
+        String sql = "SELECT 1 FROM EMPLEADOS "
+                + "WHERE IDEMPLEADO = ? AND IDDEPARTAMENTOS IS NOT NULL AND IDDEPARTAMENTOS <> ? "
+                + "UNION ALL "
+                + "SELECT 1 FROM DEPARTAMENTOS "
+                + "WHERE IDEMPLEADO_RESPONSABLE = ? AND IDDEPARTAMENTOS <> ?";
+        try (PreparedStatement sentencia = conexion.prepareStatement(sql)) {
+            sentencia.setString(1, idResponsable.trim());
+            sentencia.setString(2, idDepartamento);
+            sentencia.setString(3, idResponsable.trim());
+            sentencia.setString(4, idDepartamento);
+            try (ResultSet resultado = sentencia.executeQuery()) {
+                if (resultado.next()) {
+                    throw new IllegalArgumentException("El empleado ya pertenece a un departamento");
+                }
+            }
+        }
     }
 
     private static void asignarResponsable(PreparedStatement sentencia, int indice, String idResponsable)
