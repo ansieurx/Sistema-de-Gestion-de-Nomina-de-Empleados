@@ -1,0 +1,110 @@
+package MD;
+
+import DP.Empleado;
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Acceso a datos para el catálogo de empleados. */
+public final class EmpleadoMD {
+
+    private static final String COLUMNAS = "IDEMPLEADO, IDROL, IDDEPARTAMENTOS, EMPCEDULA, "
+            + "EMPNOMBRE1, EMPNOMBRE2, EMPAPELLIDO1, EMPAPELLIDO2, EMPSEXO, EMPFECHANACIMIENTO, "
+            + "EMPTIPOSANGRE, EMPTIPOCONTRATO, EMPMAIL, EMPCIUDAD, EMPDIRECCION, EMPTELEFONO, "
+            + "EMPCELULAR, EMPSUELDOBASE, EMPBANCO, EMPCUENTA, EMPFECHAINGRESO, EMPESTADO";
+
+    private EmpleadoMD() { }
+
+    public static List<Empleado> consultarTodos(Connection conexion) throws SQLException {
+        List<Empleado> lista = new ArrayList<>();
+        String sql = "SELECT " + COLUMNAS + " FROM EMPLEADOS ORDER BY EMPAPELLIDO1, EMPNOMBRE1";
+        try (PreparedStatement ps = conexion.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) lista.add(mapear(rs));
+        }
+        return lista;
+    }
+
+    public static List<String[]> consultarRoles(Connection conexion) throws SQLException {
+        List<String[]> lista = new ArrayList<>();
+        String sql = "SELECT IDROL, ROLDESCRIPCION FROM ROLES WHERE ROLESTADO = 'ACT' ORDER BY ROLDESCRIPCION";
+        try (PreparedStatement ps = conexion.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) lista.add(new String[]{rs.getString(1), rs.getString(2)});
+        }
+        return lista;
+    }
+
+    public static boolean insertar(Connection conexion, Empleado e) throws SQLException {
+        String sql = "INSERT INTO EMPLEADOS (" + COLUMNAS + ") VALUES (" + "?,".repeat(21) + "? )";
+        try (PreparedStatement ps = conexion.prepareStatement(sql)) {
+            asignar(ps, e, false);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public static boolean actualizar(Connection conexion, Empleado e) throws SQLException {
+        String departamentoActual = null;
+        try (PreparedStatement consulta = conexion.prepareStatement(
+                "SELECT IDDEPARTAMENTOS FROM EMPLEADOS WHERE IDEMPLEADO=?")) {
+            consulta.setString(1, e.getIdEmpleado());
+            try (ResultSet rs = consulta.executeQuery()) {
+                if (rs.next()) departamentoActual = rs.getString(1);
+            }
+        }
+        if (departamentoActual != null && !departamentoActual.equals(e.getIdDepartamentos())) {
+            throw new IllegalArgumentException("El empleado ya pertenece a un departamento");
+        }
+        String sql = "UPDATE EMPLEADOS SET IDROL=?, IDDEPARTAMENTOS=?, EMPCEDULA=?, EMPNOMBRE1=?, "
+                + "EMPNOMBRE2=?, EMPAPELLIDO1=?, EMPAPELLIDO2=?, EMPSEXO=?, EMPFECHANACIMIENTO=?, "
+                + "EMPTIPOSANGRE=?, EMPTIPOCONTRATO=?, EMPMAIL=?, EMPCIUDAD=?, EMPDIRECCION=?, "
+                + "EMPTELEFONO=?, EMPCELULAR=?, EMPSUELDOBASE=?, EMPBANCO=?, EMPCUENTA=?, "
+                + "EMPFECHAINGRESO=?, EMPESTADO=? WHERE IDEMPLEADO=?";
+        try (PreparedStatement ps = conexion.prepareStatement(sql)) {
+            asignar(ps, e, true);
+            ps.setString(22, e.getIdEmpleado());
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public static boolean eliminar(Connection conexion, String id) throws SQLException {
+        try (PreparedStatement ps = conexion.prepareStatement("DELETE FROM EMPLEADOS WHERE IDEMPLEADO=?")) {
+            ps.setString(1, id);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    private static void asignar(PreparedStatement ps, Empleado e, boolean edicion) throws SQLException {
+        int i = 1;
+        if (!edicion) ps.setString(i++, e.getIdEmpleado());
+        ps.setString(i++, e.getIdRol()); ps.setString(i++, e.getIdDepartamentos());
+        ps.setString(i++, e.getEmpCedula()); ps.setString(i++, e.getEmpNombre1());
+        ps.setString(i++, e.getEmpNombre2()); ps.setString(i++, e.getEmpApellido1());
+        ps.setString(i++, e.getEmpApellido2()); ps.setString(i++, e.getEmpSexo());
+        ps.setDate(i++, Date.valueOf(e.getEmpFechaNacimiento())); ps.setString(i++, e.getEmpTipoSangre());
+        ps.setString(i++, e.getEmpTipoContrato()); ps.setString(i++, e.getEmpMail());
+        ps.setString(i++, e.getEmpCiudad()); ps.setString(i++, e.getEmpDireccion());
+        ps.setString(i++, e.getEmpTelefono()); ps.setString(i++, e.getEmpCelular());
+        ps.setDouble(i++, e.getEmpSueldoBase()); ps.setString(i++, e.getEmpBanco());
+        ps.setString(i++, e.getEmpCuenta()); ps.setDate(i++, Date.valueOf(e.getEmpFechaIngreso()));
+        ps.setString(i, e.getEmpEstado());
+    }
+
+    private static Empleado mapear(ResultSet rs) throws SQLException {
+        Empleado e = new Empleado();
+        e.setIdEmpleado(rs.getString("IDEMPLEADO")); e.setIdRol(rs.getString("IDROL"));
+        e.setIdDepartamentos(rs.getString("IDDEPARTAMENTOS")); e.setEmpCedula(rs.getString("EMPCEDULA"));
+        e.setEmpNombre1(rs.getString("EMPNOMBRE1")); e.setEmpNombre2(rs.getString("EMPNOMBRE2"));
+        e.setEmpApellido1(rs.getString("EMPAPELLIDO1")); e.setEmpApellido2(rs.getString("EMPAPELLIDO2"));
+        e.setEmpSexo(rs.getString("EMPSEXO")); e.setEmpFechaNacimiento(rs.getDate("EMPFECHANACIMIENTO").toLocalDate());
+        e.setEmpTipoSangre(rs.getString("EMPTIPOSANGRE")); e.setEmpTipoContrato(rs.getString("EMPTIPOCONTRATO"));
+        e.setEmpMail(rs.getString("EMPMAIL")); e.setEmpCiudad(rs.getString("EMPCIUDAD"));
+        e.setEmpDireccion(rs.getString("EMPDIRECCION")); e.setEmpTelefono(rs.getString("EMPTELEFONO"));
+        e.setEmpCelular(rs.getString("EMPCELULAR")); e.setEmpSueldoBase(rs.getDouble("EMPSUELDOBASE"));
+        e.setEmpBanco(rs.getString("EMPBANCO")); e.setEmpCuenta(rs.getString("EMPCUENTA"));
+        e.setEmpFechaIngreso(rs.getDate("EMPFECHAINGRESO").toLocalDate()); e.setEmpEstado(rs.getString("EMPESTADO"));
+        return e;
+    }
+}
