@@ -38,10 +38,26 @@ public final class EmpleadoMD {
     }
 
     public static boolean insertar(Connection conexion, Empleado e) throws SQLException {
+        validarDepartamentoUnico(conexion, e);
         String sql = "INSERT INTO EMPLEADOS (" + COLUMNAS + ") VALUES (" + "?,".repeat(21) + "? )";
         try (PreparedStatement ps = conexion.prepareStatement(sql)) {
             asignar(ps, e, false);
             return ps.executeUpdate() > 0;
+        }
+    }
+
+    private static void validarDepartamentoUnico(Connection conexion, Empleado e) throws SQLException {
+        String sql = "SELECT 1 FROM EMPLEADOS WHERE (IDEMPLEADO = ? OR EMPCEDULA = ?) "
+                + "AND IDDEPARTAMENTOS IS NOT NULL AND IDDEPARTAMENTOS <> ?";
+        try (PreparedStatement ps = conexion.prepareStatement(sql)) {
+            ps.setString(1, e.getIdEmpleado());
+            ps.setString(2, e.getEmpCedula());
+            ps.setString(3, e.getIdDepartamentos());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    throw new IllegalArgumentException("El empleado ya pertenece a un departamento");
+                }
+            }
         }
     }
 
@@ -56,6 +72,23 @@ public final class EmpleadoMD {
             ps.setString(22, e.getIdEmpleado());
             return ps.executeUpdate() > 0;
         }
+    }
+
+    public static String generarSiguienteCodigo(Connection conexion) throws SQLException {
+        int max = 0;
+        try (PreparedStatement ps = conexion.prepareStatement("SELECT IDEMPLEADO FROM EMPLEADOS");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String codigo = rs.getString(1);
+                if (codigo != null && codigo.matches("EMP-\\d+")) {
+                    int numero = Integer.parseInt(codigo.substring(4));
+                    if (numero > max) {
+                        max = numero;
+                    }
+                }
+            }
+        }
+        return String.format("EMP-%03d", max + 1);
     }
 
     public static boolean eliminar(Connection conexion, String id) throws SQLException {

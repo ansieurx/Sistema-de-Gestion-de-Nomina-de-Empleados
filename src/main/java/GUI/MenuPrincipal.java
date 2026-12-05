@@ -139,6 +139,10 @@ public class MenuPrincipal extends JFrame {
         }
         VentanaLogin login = new VentanaLogin();
         login.setVisible(true);
-        dispose();
+        for (java.awt.Window ventana : java.awt.Window.getWindows()) {
+            if (ventana != login) {
+                ventana.dispose();
+            }
+        }
     }
 }

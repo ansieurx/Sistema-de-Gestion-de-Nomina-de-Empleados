@@ -97,6 +97,9 @@ public class Empleado {
     }
 
     private void validarTelefonosYCedula() {
+        if (!getIdEmpleado().matches("EMP-\\d+")) {
+            throw new IllegalArgumentException("El código del empleado debe tener el formato EMP-n (ejemplo: EMP-001).");
+        }
         if (!getEmpCedula().matches("\\d{10}")) {
             throw new IllegalArgumentException("La cédula debe tener exactamente 10 dígitos numéricos.");
         }
@@ -129,7 +132,7 @@ public class Empleado {
     private void validarEdadYSueldo() {
         int edadAlIngreso = Period.between(empFechaNacimiento, empFechaIngreso).getYears();
         if (edadAlIngreso < 18) {
-            throw new IllegalArgumentException("El colaborador debe tener al menos 18 años cumplidos a la fecha de ingreso.");
+            throw new IllegalArgumentException("El empleado no cumple la edad mínima legal");
         }
         if (empSueldoBase < 0) {
             throw new IllegalArgumentException("El sueldo base no puede ser negativo.");
@@ -141,6 +144,9 @@ public class Empleado {
     }
 
     public boolean registrarDP(Connection conexion) throws SQLException {
+        if (esVacio(this.idEmpleado)) {
+            setIdEmpleado(EmpleadoMD.generarSiguienteCodigo(conexion));
+        }
         validarDatos();
         return EmpleadoMD.insertar(conexion, this);
     }
