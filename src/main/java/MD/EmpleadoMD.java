@@ -17,15 +17,51 @@ public final class EmpleadoMD {
             + "EMPTIPOSANGRE, EMPTIPOCONTRATO, EMPMAIL, EMPCIUDAD, EMPDIRECCION, EMPTELEFONO, "
             + "EMPCELULAR, EMPSUELDOBASE, EMPBANCO, EMPCUENTA, EMPFECHAINGRESO, EMPESTADO";
 
+    private static final String SELECT_BASE = "SELECT e.IDEMPLEADO, e.IDROL, e.IDDEPARTAMENTOS, e.EMPCEDULA, "
+            + "e.EMPNOMBRE1, e.EMPNOMBRE2, e.EMPAPELLIDO1, e.EMPAPELLIDO2, e.EMPSEXO, e.EMPFECHANACIMIENTO, "
+            + "e.EMPTIPOSANGRE, e.EMPTIPOCONTRATO, e.EMPMAIL, e.EMPCIUDAD, e.EMPDIRECCION, e.EMPTELEFONO, "
+            + "e.EMPCELULAR, e.EMPSUELDOBASE, e.EMPBANCO, e.EMPCUENTA, e.EMPFECHAINGRESO, e.EMPESTADO, "
+            + "r.ROLDESCRIPCION AS NOMBRE_ROL, d.DEPNOMBRE AS NOMBRE_DEPARTAMENTO "
+            + "FROM EMPLEADOS e "
+            + "LEFT JOIN ROLES r ON e.IDROL = r.IDROL "
+            + "LEFT JOIN DEPARTAMENTOS d ON e.IDDEPARTAMENTOS = d.IDDEPARTAMENTOS ";
+
     private EmpleadoMD() { }
 
     public static List<Empleado> consultarTodos(Connection conexion) throws SQLException {
         List<Empleado> lista = new ArrayList<>();
-        String sql = "SELECT " + COLUMNAS + " FROM EMPLEADOS ORDER BY EMPAPELLIDO1, EMPNOMBRE1";
+        String sql = SELECT_BASE + "ORDER BY e.EMPAPELLIDO1, e.EMPNOMBRE1";
         try (PreparedStatement ps = conexion.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) lista.add(mapear(rs));
         }
         return lista;
+    }
+
+    public static ArrayList<Empleado> buscarPorCriterio(Connection conn, String criterio) throws SQLException {
+        ArrayList<Empleado> lista = new ArrayList<>();
+        String patron = "%" + (criterio != null ? criterio.trim() : "") + "%";
+        String sql = SELECT_BASE
+                + "WHERE e.IDEMPLEADO ILIKE ? OR e.EMPAPELLIDO1 ILIKE ? OR COALESCE(e.EMPAPELLIDO2, '') ILIKE ? "
+                + "ORDER BY e.EMPAPELLIDO1, e.EMPNOMBRE1";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, patron);
+            ps.setString(2, patron);
+            ps.setString(3, patron);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) lista.add(mapear(rs));
+            }
+        }
+        return lista;
+    }
+
+    public static Double consultarSueldoBase(Connection conn, String idEmpleado) throws SQLException {
+        String sql = "SELECT EMPSUELDOBASE FROM EMPLEADOS WHERE TRIM(IDEMPLEADO) = TRIM(?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, idEmpleado != null ? idEmpleado.trim() : "");
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getDouble("EMPSUELDOBASE") : null;
+            }
+        }
     }
 
     public static List<String[]> consultarRoles(Connection conexion) throws SQLException {
@@ -127,6 +163,7 @@ public final class EmpleadoMD {
         e.setEmpCelular(rs.getString("EMPCELULAR")); e.setEmpSueldoBase(rs.getDouble("EMPSUELDOBASE"));
         e.setEmpBanco(rs.getString("EMPBANCO")); e.setEmpCuenta(rs.getString("EMPCUENTA"));
         e.setEmpFechaIngreso(rs.getDate("EMPFECHAINGRESO").toLocalDate()); e.setEmpEstado(rs.getString("EMPESTADO"));
+        e.setNombreRol(rs.getString("NOMBRE_ROL")); e.setNombreDepartamento(rs.getString("NOMBRE_DEPARTAMENTO"));
         return e;
     }
 }
