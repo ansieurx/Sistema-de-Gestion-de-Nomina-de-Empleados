@@ -15,7 +15,7 @@ public class Cargo {
     public Cargo() {
         this.rolEstado = "ACT";
     }
-//prueba comentario
+
     public Cargo(String idRol, String rolDescripcion, String rolEstado) {
         setIdRol(idRol);
         setRolDescripcion(rolDescripcion);
@@ -65,8 +65,8 @@ public class Cargo {
             throw new IllegalArgumentException("El código del cargo es obligatorio.");
         }
         String estado = getRolEstado();
-        if (!"ACT".equals(estado) && !"INAC".equals(estado)) {
-            throw new IllegalArgumentException("El estado del cargo debe ser 'ACT' o 'INAC'.");
+        if (!"ACT".equals(estado) && !"INA".equals(estado)) {
+            throw new IllegalArgumentException("El estado del cargo debe ser 'ACT' o 'INA'.");
         }
     }
 

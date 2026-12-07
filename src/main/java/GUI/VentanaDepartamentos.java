@@ -32,7 +32,7 @@ public class VentanaDepartamentos extends JFrame {
     private final JTextField id = new JTextField(14), nombre = new JTextField(20), centro = new JTextField(16);
     private final JTextField telefono = new JTextField(14), correo = new JTextField(20);
     private final JComboBox<Empleado> responsable = new JComboBox<>();
-    private final JComboBox<String> estado = new JComboBox<>(new String[]{"ACT", "INAC"});
+    private final JComboBox<String> estado = new JComboBox<>(new String[]{"ACT", "INA"});
     private final DefaultTableModel modelo = new DefaultTableModel(new String[]{"Código", "Nombre", "Centro de costo", "Responsable", "Teléfono", "Correo", "Estado"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };

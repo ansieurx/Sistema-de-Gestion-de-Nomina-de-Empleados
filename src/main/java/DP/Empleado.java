@@ -127,6 +127,10 @@ public class Empleado {
         if (!TIPOS_CONTRATO_VALIDOS.contains(getEmpTipoContrato())) {
             throw new IllegalArgumentException("El tipo de contrato ingresado no es válido.");
         }
+        String estado = getEmpEstado();
+        if (!"ACT".equals(estado) && !"INA".equals(estado)) {
+            throw new IllegalArgumentException("El estado del empleado debe ser 'ACT' o 'INA'.");
+        }
     }
 
     private void validarEdadYSueldo() {
@@ -144,6 +148,7 @@ public class Empleado {
     }
 
     public boolean registrarDP(Connection conexion) throws SQLException {
+        this.empEstado = "ACT";
         if (esVacio(this.idEmpleado)) {
             setIdEmpleado(EmpleadoMD.generarSiguienteCodigo(conexion));
         }

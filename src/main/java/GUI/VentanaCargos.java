@@ -112,7 +112,7 @@ public class VentanaCargos extends JFrame {
 
         gbc.gridx = 1;
         gbc.weightx = 0.8;
-        cmbEstado = new JComboBox<>(new String[]{"ACT", "INAC"});
+        cmbEstado = new JComboBox<>(new String[]{"ACT", "INA"});
         panelFormulario.add(cmbEstado, gbc);
 
         panelSuperior.add(panelFormulario, BorderLayout.CENTER);
