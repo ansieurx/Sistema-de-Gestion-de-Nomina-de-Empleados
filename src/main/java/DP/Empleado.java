@@ -1,10 +1,12 @@
 package DP;
 
 import MD.EmpleadoMD;
+import MD.HistorialSalarioMD;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.Period;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -157,8 +159,30 @@ public class Empleado {
     }
 
     public boolean actualizarDP(Connection conexion) throws SQLException {
+        return actualizarDP(conexion, "sistema");
+    }
+
+    public boolean actualizarDP(Connection conexion, String usuarioEditor) throws SQLException {
         validarDatos();
-        return EmpleadoMD.actualizar(conexion, this);
+        Double sueldoAnterior = EmpleadoMD.consultarSueldoBase(conexion, getIdEmpleado());
+        boolean cambioSueldo = sueldoAnterior != null && Math.abs(this.empSueldoBase - sueldoAnterior) > 0.001;
+        int historialAntes = cambioSueldo ? HistorialSalarioMD.contarPorEmpleado(conexion, getIdEmpleado()) : 0;
+
+        boolean actualizado = EmpleadoMD.actualizar(conexion, this);
+        if (actualizado && cambioSueldo) {
+            int historialDespues = HistorialSalarioMD.contarPorEmpleado(conexion, getIdEmpleado());
+            if (historialDespues == historialAntes) {
+                HistorialSalarioMD.registrarCambioSueldo(conexion, getIdEmpleado(), sueldoAnterior, usuarioEditor);
+            }
+        }
+        return actualizado;
+    }
+
+    public static ArrayList<Empleado> buscarPorCriterioDP(Connection conn, String criterio) throws SQLException {
+        if (criterio == null || criterio.trim().isEmpty()) {
+            return new ArrayList<>(consultarTodosDP(conn));
+        }
+        return EmpleadoMD.buscarPorCriterio(conn, criterio.trim());
     }
 
     public boolean eliminarDP(Connection conexion) throws SQLException {
