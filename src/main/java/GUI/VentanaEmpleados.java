@@ -12,11 +12,13 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 import util.ManejadorErroresSQL;
@@ -32,6 +34,8 @@ public class VentanaEmpleados extends JFrame {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable tabla = new JTable(modelo);
+    private final JTextField txtBuscar = new JTextField(20);
+    private final JButton btnBuscar = new JButton("Buscar"), btnMostrarTodos = new JButton("Mostrar Todos");
     private final JButton guardar = new JButton("Guardar"), actualizar = new JButton("Actualizar"), eliminar = new JButton("Eliminar");
 
     public VentanaEmpleados(Sesion sesion) {
@@ -48,8 +52,16 @@ public class VentanaEmpleados extends JFrame {
         eliminar.addActionListener(e -> eliminar()); cerrar.addActionListener(e -> dispose());
         botones.add(nuevo); botones.add(guardar); botones.add(actualizar); botones.add(eliminar); botones.add(cerrar);
         JPanel datos = new JPanel(new BorderLayout()); datos.add(tabs, BorderLayout.CENTER); datos.add(botones, BorderLayout.SOUTH);
-        JScrollPane lista = new JScrollPane(tabla); lista.setPreferredSize(new Dimension(880, 180));
-        setLayout(new BorderLayout(8, 8)); add(datos, BorderLayout.CENTER); add(lista, BorderLayout.SOUTH);
+        JPanel barraBusqueda = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        barraBusqueda.add(new JLabel("Buscar (apellido o código):")); barraBusqueda.add(txtBuscar);
+        barraBusqueda.add(btnBuscar); barraBusqueda.add(btnMostrarTodos);
+        txtBuscar.addActionListener(e -> buscar());
+        btnBuscar.addActionListener(e -> buscar());
+        btnMostrarTodos.addActionListener(e -> { txtBuscar.setText(""); cargarDatos(); });
+        JScrollPane lista = new JScrollPane(tabla); lista.setPreferredSize(new Dimension(880, 170));
+        JPanel panelTabla = new JPanel(new BorderLayout(4, 4));
+        panelTabla.add(barraBusqueda, BorderLayout.NORTH); panelTabla.add(lista, BorderLayout.CENTER);
+        setLayout(new BorderLayout(8, 8)); add(datos, BorderLayout.CENTER); add(panelTabla, BorderLayout.SOUTH);
     }
     private void aplicarPermisos() {
         boolean editar = sesion != null && !sesion.esSoloConsulta();
@@ -66,9 +78,20 @@ public class VentanaEmpleados extends JFrame {
     private void cargarDatos() {
         if (sesion == null || sesion.getConexionActiva() == null) return;
         try {
-            empleados.clear(); empleados.addAll(Empleado.consultarTodosDP(sesion.getConexionActiva())); modelo.setRowCount(0);
-            for (Empleado e : empleados) modelo.addRow(new Object[]{e.getIdEmpleado(), e.getEmpCedula(), e.getEmpNombre1() + " " + e.getEmpApellido1(), e.getEmpEstado()});
+            refrescarTabla(Empleado.consultarTodosDP(sesion.getConexionActiva()));
         } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
+    }
+    private void buscar() {
+        if (sesion == null || sesion.getConexionActiva() == null) return;
+        try {
+            refrescarTabla(Empleado.buscarPorCriterioDP(sesion.getConexionActiva(), txtBuscar.getText()));
+        } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
+    }
+    private void refrescarTabla(List<Empleado> lista) {
+        empleados.clear(); empleados.addAll(lista); modelo.setRowCount(0);
+        for (Empleado e : empleados) {
+            modelo.addRow(new Object[]{e.getIdEmpleado(), e.getEmpCedula(), e.getEmpNombre1() + " " + e.getEmpApellido1(), e.getEmpEstado()});
+        }
     }
     private Empleado leerFormulario() {
         Empleado e = personales.aplicarA(new Empleado()); laborales.aplicarA(e); financieros.aplicarA(e); return e;
@@ -79,8 +102,15 @@ public class VentanaEmpleados extends JFrame {
     }
     private void actualizar() {
         try {
-            if (leerFormulario().actualizarDP(sesion.getConexionActiva())) { aviso("Empleado actualizado."); cargarDatos(); limpiar(); }
-            else aviso("No se encontró el empleado.");
+            Empleado emp = leerFormulario();
+            String usuario = sesion != null ? sesion.getUsuario() : null;
+            if (emp.actualizarDP(sesion.getConexionActiva(), usuario)) {
+                aviso("Datos del empleado actualizados correctamente");
+                cargarDatos();
+                limpiar();
+            } else {
+                aviso("No se encontró el empleado.");
+            }
         } catch (IllegalArgumentException ex) { validacion(ex); } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
     }
     private void eliminar() {
@@ -95,7 +125,7 @@ public class VentanaEmpleados extends JFrame {
         int fila = tabla.getSelectedRow(); if (fila < 0) return;
         Empleado e = empleados.get(tabla.convertRowIndexToModel(fila)); personales.cargar(e); laborales.cargar(e); financieros.cargar(e);
     }
-    private void limpiar() { tabla.clearSelection(); personales.limpiar(); laborales.limpiar(); financieros.limpiar(); }
+    private void limpiar() { tabla.clearSelection(); personales.limpiar(); laborales.limpiar(); financieros.limpiar(); aplicarPermisos(); }
     private void aviso(String mensaje) { JOptionPane.showMessageDialog(this, mensaje, "Empleados", JOptionPane.INFORMATION_MESSAGE); }
     private void validacion(Exception ex) { JOptionPane.showMessageDialog(this, ex.getMessage(), "Validación", JOptionPane.WARNING_MESSAGE); }
 }
