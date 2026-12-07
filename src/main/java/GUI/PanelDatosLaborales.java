@@ -16,7 +16,7 @@ public class PanelDatosLaborales extends JPanel {
     private final JComboBox<Cargo> cargo = new JComboBox<>();
     private final JComboBox<Departamento> departamento = new JComboBox<>();
     private final JComboBox<String> contrato = new JComboBox<>(new String[]{"Temporal", "Permanente", "Tercerizado", "Servicios Profesionales"});
-    private final JComboBox<String> estado = new JComboBox<>(new String[]{"ACT", "INAC"});
+    private final JComboBox<String> estado = new JComboBox<>(new String[]{"ACT", "INA"});
     private final JTextField ingreso = new JTextField(20);
 
     public PanelDatosLaborales() {

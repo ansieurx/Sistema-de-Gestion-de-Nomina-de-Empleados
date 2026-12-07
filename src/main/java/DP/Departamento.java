@@ -69,8 +69,8 @@ public class Departamento {
             throw new IllegalArgumentException("El formato del correo electrónico del departamento no es válido.");
         }
         String estado = getDepEstado();
-        if (!"ACT".equals(estado) && !"INAC".equals(estado)) {
-            throw new IllegalArgumentException("El estado del departamento debe ser 'ACT' o 'INAC'.");
+        if (!"ACT".equals(estado) && !"INA".equals(estado)) {
+            throw new IllegalArgumentException("El estado del departamento debe ser 'ACT' o 'INA'.");
         }
     }
 

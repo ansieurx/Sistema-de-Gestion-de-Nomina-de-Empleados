@@ -29,7 +29,7 @@ public class ManejadorErroresSQL {
             case "P0001":
                 return limpiarMensajeTrigger(mensaje);
             case "42501":
-                return "Acceso denegado: su perfil de usuario no tiene permisos para realizar esta acción.";
+                return "No tiene permisos para esta operación";
             case "28P01":
                 return "Credenciales inválidas";
             default:
@@ -64,7 +64,7 @@ public class ManejadorErroresSQL {
             return "Ya existe un departamento registrado con ese nombre.";
         }
         if (mensajeMayus.contains("UQ_ROLES_DESCRIPCION")) {
-            return "Ya existe un cargo registrado con esa descripción.";
+            return "El cargo ya existe";
         }
         if (mensajeMayus.contains("PK_")) {
             return "El código identificador ingresado ya existe. Ingrese uno diferente.";
@@ -98,7 +98,7 @@ public class ManejadorErroresSQL {
 
     private static String traducirIntegridadReferencial(String mensajeMayus) {
         if (mensajeMayus.contains("FK_EMPLEADO_OCUPA_ROLES")) {
-            return "No se puede eliminar este cargo porque tiene colaboradores asignados. Cámbielo a estado Inactivo (INAC).";
+            return "No se puede eliminar este cargo porque tiene colaboradores asignados. Cámbielo a estado Inactivo (INA).";
         }
         if (mensajeMayus.contains("DEPARTAMENTOS") || mensajeMayus.contains("FK_EMPLEADO_PERTENECE")) {
             return "No se puede eliminar este departamento porque tiene colaboradores asignados.";
