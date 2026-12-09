@@ -1,10 +1,12 @@
 package DP;
 
 import MD.EmpleadoMD;
+import MD.HistorialSalarioMD;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.Period;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -97,6 +99,9 @@ public class Empleado {
     }
 
     private void validarTelefonosYCedula() {
+        if (!getIdEmpleado().matches("EMP-\\d+")) {
+            throw new IllegalArgumentException("El código del empleado debe tener el formato EMP-n (ejemplo: EMP-001).");
+        }
         if (!getEmpCedula().matches("\\d{10}")) {
             throw new IllegalArgumentException("La cédula debe tener exactamente 10 dígitos numéricos.");
         }
@@ -124,12 +129,16 @@ public class Empleado {
         if (!TIPOS_CONTRATO_VALIDOS.contains(getEmpTipoContrato())) {
             throw new IllegalArgumentException("El tipo de contrato ingresado no es válido.");
         }
+        String estado = getEmpEstado();
+        if (!"ACT".equals(estado) && !"INA".equals(estado)) {
+            throw new IllegalArgumentException("El estado del empleado debe ser 'ACT' o 'INA'.");
+        }
     }
 
     private void validarEdadYSueldo() {
         int edadAlIngreso = Period.between(empFechaNacimiento, empFechaIngreso).getYears();
         if (edadAlIngreso < 18) {
-            throw new IllegalArgumentException("El colaborador debe tener al menos 18 años cumplidos a la fecha de ingreso.");
+            throw new IllegalArgumentException("El empleado no cumple la edad mínima legal");
         }
         if (empSueldoBase < 0) {
             throw new IllegalArgumentException("El sueldo base no puede ser negativo.");
@@ -141,13 +150,67 @@ public class Empleado {
     }
 
     public boolean registrarDP(Connection conexion) throws SQLException {
+        this.empEstado = "ACT";
+        if (esVacio(this.idEmpleado)) {
+            setIdEmpleado(EmpleadoMD.generarSiguienteCodigo(conexion));
+        }
         validarDatos();
         return EmpleadoMD.insertar(conexion, this);
     }
 
     public boolean actualizarDP(Connection conexion) throws SQLException {
+        return actualizarDP(conexion, "sistema");
+    }
+
+    public boolean actualizarDP(Connection conexion, String usuarioEditor) throws SQLException {
         validarDatos();
-        return EmpleadoMD.actualizar(conexion, this);
+        Double sueldoAnterior = EmpleadoMD.consultarSueldoBase(conexion, getIdEmpleado());
+        boolean cambioSueldo = sueldoAnterior != null && Math.abs(this.empSueldoBase - sueldoAnterior) > 0.001;
+        int historialAntes = cambioSueldo ? HistorialSalarioMD.contarPorEmpleado(conexion, getIdEmpleado()) : 0;
+
+        boolean actualizado = EmpleadoMD.actualizar(conexion, this);
+        if (actualizado && cambioSueldo) {
+            int historialDespues = HistorialSalarioMD.contarPorEmpleado(conexion, getIdEmpleado());
+            if (historialDespues == historialAntes) {
+                HistorialSalarioMD.registrarCambioSueldo(conexion, getIdEmpleado(), sueldoAnterior, usuarioEditor);
+            }
+        }
+        return actualizado;
+    }
+
+    public static ArrayList<Empleado> buscarPorCriterioDP(Connection conn, String criterio) throws SQLException {
+        if (criterio == null || criterio.trim().isEmpty()) {
+            return new ArrayList<>(consultarTodosDP(conn));
+        }
+        return EmpleadoMD.buscarPorCriterio(conn, criterio.trim());
+    }
+
+    public static void inactivarEmpleadoDP(Connection conn, String idEmpleado) throws SQLException {
+        if (idEmpleado == null || idEmpleado.trim().isEmpty()) {
+            throw new IllegalArgumentException("El código del empleado es obligatorio.");
+        }
+        String idLimpio = idEmpleado.trim();
+        if (EmpleadoMD.tieneRolAbierto(conn, idLimpio)) {
+            throw new IllegalArgumentException(
+                    "El empleado tiene un rol de pagos abierto (ABI). Debe resolverlo antes de inactivarlo."
+            );
+        }
+        if (!EmpleadoMD.cambiarEstado(conn, idLimpio, "INA")) {
+            throw new IllegalArgumentException("No se encontró el empleado seleccionado.");
+        }
+    }
+
+    public static void reintegrarEmpleadoDP(Connection conn, String idEmpleado) throws SQLException {
+        if (idEmpleado == null || idEmpleado.trim().isEmpty()) {
+            throw new IllegalArgumentException("El código del empleado es obligatorio.");
+        }
+        if (!EmpleadoMD.cambiarEstado(conn, idEmpleado.trim(), "ACT")) {
+            throw new IllegalArgumentException("No se encontró el empleado seleccionado.");
+        }
+    }
+
+    public static ArrayList<Empleado> consultarActivosDP(Connection conn) throws SQLException {
+        return EmpleadoMD.consultarActivos(conn);
     }
 
     public boolean eliminarDP(Connection conexion) throws SQLException {

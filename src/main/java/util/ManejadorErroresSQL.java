@@ -29,9 +29,9 @@ public class ManejadorErroresSQL {
             case "P0001":
                 return limpiarMensajeTrigger(mensaje);
             case "42501":
-                return "Acceso denegado: su perfil de usuario no tiene permisos para realizar esta acción.";
+                return "No tiene permisos para esta operación";
             case "28P01":
-                return "Usuario o contraseña incorrectos.";
+                return "Credenciales inválidas";
             default:
                 if (estadoSql.startsWith("08")) {
                     return "No se pudo establecer conexión con el servidor de base de datos. Verifique su conexión a internet.";
@@ -54,14 +54,23 @@ public class ManejadorErroresSQL {
         if (mensajeMayus.contains("UQ_EMPLEADOS_CEDULA")) {
             return "Ya existe un colaborador registrado con ese número de cédula.";
         }
-        if (mensajeMayus.contains("UQ_EMPLEADOS_MAIL") || mensajeMayus.contains("DEPMAIL")) {
+        if (mensajeMayus.contains("UQ_EMPLEADOS_MAIL")) {
+            return "El correo ya está registrado";
+        }
+        if (mensajeMayus.contains("DEPMAIL")) {
             return "El correo electrónico ingresado ya está registrado en el sistema.";
         }
         if (mensajeMayus.contains("UQ_DEP_NOMBRE")) {
             return "Ya existe un departamento registrado con ese nombre.";
         }
         if (mensajeMayus.contains("UQ_ROLES_DESCRIPCION")) {
-            return "Ya existe un cargo registrado con esa descripción.";
+            return "El cargo ya existe";
+        }
+        if (mensajeMayus.contains("BONIFICACIONES") || mensajeMayus.contains("IDBONIFICACION")) {
+            return "El código o descripción del concepto de ingreso ya existe en el catálogo.";
+        }
+        if (mensajeMayus.contains("DESCUENTOS") || mensajeMayus.contains("IDDESCUENTOS")) {
+            return "El código o descripción del concepto de descuento ya existe en el catálogo.";
         }
         if (mensajeMayus.contains("PK_")) {
             return "El código identificador ingresado ya existe. Ingrese uno diferente.";
@@ -95,12 +104,26 @@ public class ManejadorErroresSQL {
 
     private static String traducirIntegridadReferencial(String mensajeMayus) {
         if (mensajeMayus.contains("FK_EMPLEADO_OCUPA_ROLES")) {
-            return "No se puede eliminar este cargo porque tiene colaboradores asignados. Cámbielo a estado Inactivo (INAC).";
+            return "No se puede eliminar este cargo porque tiene colaboradores asignados. Cámbielo a estado Inactivo (INA).";
+        }
+        if (mensajeMayus.contains("DEPARTAMENTOS") || mensajeMayus.contains("FK_EMPLEADO_PERTENECE")) {
+            return "No se puede eliminar este departamento porque tiene colaboradores asignados.";
+        }
+        if (mensajeMayus.contains("BONIFICACIONES") || mensajeMayus.contains("IDBONIFICACION")) {
+            return "No se puede eliminar este concepto de ingreso porque está vinculado a otros registros del sistema. Cámbielo a estado Inactivo (INA).";
+        }
+        if (mensajeMayus.contains("DESCUENTOS") || mensajeMayus.contains("IDDESCUENTOS")) {
+            return "No se puede eliminar este concepto de descuento porque está vinculado a otros registros del sistema. Cámbielo a estado Inactivo (INA).";
         }
         return "No se puede completar la operación porque el registro está vinculado a otros datos del sistema.";
     }
 
     private static String limpiarMensajeTrigger(String mensaje) {
+        String mensajeMayus = mensaje.toUpperCase(Locale.ROOT);
+        if (mensajeMayus.contains("DEPARTAMENTO")
+                && (mensajeMayus.contains("COLABORADOR") || mensajeMayus.contains("EMPLEADO"))) {
+            return "No se puede eliminar este departamento porque tiene colaboradores asignados.";
+        }
         String primeraLinea = mensaje.split("\\R", 2)[0].trim();
         if (primeraLinea.startsWith("ERROR:")) {
             primeraLinea = primeraLinea.substring("ERROR:".length()).trim();

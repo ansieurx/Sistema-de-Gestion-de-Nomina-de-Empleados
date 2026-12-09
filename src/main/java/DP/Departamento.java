@@ -33,8 +33,6 @@ public class Departamento {
     }
 
     public boolean registrarDP(Connection conexion) throws SQLException {
-        // Los departamentos se crean sin responsable; este se asigna al editar.
-        setIdEmpleadoResponsable(null);
         validarDatos();
         return DepartamentoMD.insertar(conexion, this);
     }
@@ -71,8 +69,8 @@ public class Departamento {
             throw new IllegalArgumentException("El formato del correo electrónico del departamento no es válido.");
         }
         String estado = getDepEstado();
-        if (!"ACT".equals(estado) && !"INAC".equals(estado)) {
-            throw new IllegalArgumentException("El estado del departamento debe ser 'ACT' o 'INAC'.");
+        if (!"ACT".equals(estado) && !"INA".equals(estado)) {
+            throw new IllegalArgumentException("El estado del departamento debe ser 'ACT' o 'INA'.");
         }
     }
 

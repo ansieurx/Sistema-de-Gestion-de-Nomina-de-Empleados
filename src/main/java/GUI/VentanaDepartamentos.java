@@ -3,7 +3,6 @@ package GUI;
 import DP.Departamento;
 import DP.Empleado;
 import DP.Sesion;
-import MD.EmpleadoMD;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -37,8 +36,8 @@ public class VentanaDepartamentos extends JFrame {
     private final JTextField id = new JTextField(14), nombre = new JTextField(20), centro = new JTextField(16);
     private final JTextField telefono = new JTextField(14), correo = new JTextField(20), txtBuscar = new JTextField(20);
     private final JComboBox<Empleado> responsable = new JComboBox<>();
-    private final JComboBox<String> estado = new JComboBox<>(new String[]{"ACT", "INAC"});
-    private final DefaultTableModel modelo = new DefaultTableModel(new String[]{"Código", "Nombre", "Responsable", "Teléfono", "Correo", "Estado"}, 0) {
+    private final JComboBox<String> estado = new JComboBox<>(new String[]{"ACT", "INA"});
+    private final DefaultTableModel modelo = new DefaultTableModel(new String[]{"Código", "Nombre", "Centro de costo", "Responsable", "Teléfono", "Correo", "Estado"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable tabla = new JTable(modelo);
@@ -52,9 +51,9 @@ public class VentanaDepartamentos extends JFrame {
     private void construirInterfaz() {
         JPanel principal = new JPanel(new BorderLayout(8, 8)); principal.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         JPanel formulario = new JPanel(new GridLayout(0, 4, 6, 6)); formulario.setBorder(BorderFactory.createTitledBorder("Datos del departamento"));
-        agregar(formulario, "Código", id); agregar(formulario, "Nombre", nombre); agregar(formulario, "Centro de costos", centro);
+        agregar(formulario, "Código", id); agregar(formulario, "Nombre", nombre); agregar(formulario, "Centro de costo", centro);
         agregar(formulario, "Teléfono (10 dígitos)", telefono); agregar(formulario, "Correo", correo);
-        agregar(formulario, "Responsable (asignar al editar)", responsable); agregar(formulario, "Estado", estado);
+        agregar(formulario, "Responsable", responsable); agregar(formulario, "Estado", estado);
         JPanel botones = new JPanel(new FlowLayout()); JButton nuevo = new JButton("Nuevo / Limpiar"); JButton cerrar = new JButton("Cerrar");
         nuevo.addActionListener(e -> limpiar()); guardar.addActionListener(e -> guardar()); actualizar.addActionListener(e -> actualizar());
         eliminar.addActionListener(e -> eliminar()); cerrar.addActionListener(e -> dispose());
@@ -80,27 +79,21 @@ public class VentanaDepartamentos extends JFrame {
     private void aplicarPermisos() {
         boolean consulta = sesion == null || sesion.esSoloConsulta();
         for (JTextField f : new JTextField[]{id, nombre, centro, telefono, correo}) f.setEditable(!consulta);
-        estado.setEnabled(!consulta); responsable.setEnabled(false); guardar.setEnabled(!consulta); actualizar.setEnabled(!consulta); eliminar.setEnabled(!consulta);
+        estado.setEnabled(!consulta); responsable.setEnabled(!consulta); guardar.setEnabled(!consulta); actualizar.setEnabled(!consulta); eliminar.setEnabled(!consulta);
     }
     private void cargarCatalogos() {
         if (sesion == null || sesion.getConexionActiva() == null) return;
         try {
             responsable.removeAllItems();
-            for (Empleado e : EmpleadoMD.consultarTodos(sesion.getConexionActiva())) responsable.addItem(e);
+            responsable.addItem(null);
+            for (Empleado e : Empleado.consultarTodosDP(sesion.getConexionActiva())) responsable.addItem(e);
         } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
     }
     private void cargarDatos() {
         if (sesion == null || sesion.getConexionActiva() == null) return;
         try {
-<<<<<<< Updated upstream
-            departamentos.clear(); departamentos.addAll(Departamento.consultarTodosDP(sesion.getConexionActiva())); modelo.setRowCount(0);
-            for (Departamento d : departamentos) modelo.addRow(new Object[]{d.getIdDepartamentos(), d.getDepNombre(),
-                    d.getNombreResponsable() == null || d.getNombreResponsable().isBlank() ? "Sin asignar" : d.getNombreResponsable(),
-                    d.getDepTelefono(), d.getDepMail(), d.getDepEstado()});
-=======
             departamentos.clear(); departamentos.addAll(Departamento.consultarTodosDP(sesion.getConexionActiva()));
             filtrarDepartamentos();
->>>>>>> Stashed changes
         } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
     }
     private void filtrarDepartamentos() {
@@ -126,8 +119,14 @@ public class VentanaDepartamentos extends JFrame {
     }
     private void guardar() {
         try {
-            Departamento d = formulario(); d.setIdEmpleadoResponsable(null);
-            if (d.registrarDP(sesion.getConexionActiva())) { aviso("Departamento creado sin responsable asignado."); cargarDatos(); limpiar(); }
+            Departamento d = formulario();
+            if (d.registrarDP(sesion.getConexionActiva())) {
+                aviso(d.getIdEmpleadoResponsable() == null
+                        ? "Departamento creado sin responsable asignado."
+                        : "Departamento creado con responsable asignado.");
+                cargarDatos();
+                limpiar();
+            }
         } catch (IllegalArgumentException ex) { validacion(ex); } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
     }
     private void actualizar() {
@@ -153,12 +152,18 @@ public class VentanaDepartamentos extends JFrame {
     }
     private void seleccionarResponsable(String idEmpleado) {
         responsable.setSelectedItem(null);
-        for (int i=0;i<responsable.getItemCount();i++) if (responsable.getItemAt(i).getIdEmpleado().equals(idEmpleado)) responsable.setSelectedIndex(i);
+        if (idEmpleado == null) return;
+        for (int i = 0; i < responsable.getItemCount(); i++) {
+            Empleado item = responsable.getItemAt(i);
+            if (item != null && idEmpleado.equals(item.getIdEmpleado())) responsable.setSelectedIndex(i);
+        }
     }
     private void limpiar() {
         id.setText(""); nombre.setText(""); centro.setText(""); telefono.setText(""); correo.setText(""); estado.setSelectedItem("ACT");
-        tabla.clearSelection(); seleccionarResponsable(null); id.setEditable(sesion == null || !sesion.esSoloConsulta());
-        responsable.setEnabled(false);
+        tabla.clearSelection(); seleccionarResponsable(null);
+        boolean editable = sesion == null || !sesion.esSoloConsulta();
+        id.setEditable(editable);
+        responsable.setEnabled(editable);
     }
     private void aviso(String mensaje) { JOptionPane.showMessageDialog(this, mensaje, "Departamentos", JOptionPane.INFORMATION_MESSAGE); }
     private void validacion(Exception ex) { JOptionPane.showMessageDialog(this, ex.getMessage(), "Validación", JOptionPane.WARNING_MESSAGE); }

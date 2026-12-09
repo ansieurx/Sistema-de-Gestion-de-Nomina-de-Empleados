@@ -16,7 +16,7 @@ import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import util.TextoUtil;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -112,7 +112,7 @@ public class VentanaCargos extends JFrame {
 
         gbc.gridx = 1;
         gbc.weightx = 0.8;
-        cmbEstado = new JComboBox<>(new String[]{"ACT", "INAC"});
+        cmbEstado = new JComboBox<>(new String[]{"ACT", "INA"});
         panelFormulario.add(cmbEstado, gbc);
 
         panelSuperior.add(panelFormulario, BorderLayout.CENTER);
@@ -235,12 +235,12 @@ public class VentanaCargos extends JFrame {
 
     private void filtrarTabla(String textoFiltro) {
         modeloTabla.setRowCount(0);
-        String filtro = textoFiltro != null ? textoFiltro.trim().toLowerCase(Locale.ROOT) : "";
+        String filtro = TextoUtil.normalizarTexto(textoFiltro);
 
         for (int i = 0; i < listaCargos.size(); i++) {
             Cargo cargo = listaCargos.get(i);
-            String descripcion = cargo.getRolDescripcion() != null ? cargo.getRolDescripcion() : "";
-            if (filtro.isEmpty() || descripcion.toLowerCase(Locale.ROOT).contains(filtro)) {
+            String descripcion = TextoUtil.normalizarTexto(cargo.getRolDescripcion());
+            if (filtro.isEmpty() || descripcion.contains(filtro)) {
                 Object[] fila = {cargo.getIdRol(), cargo.getRolDescripcion(), cargo.getRolEstado()};
                 modeloTabla.addRow(fila);
             }
