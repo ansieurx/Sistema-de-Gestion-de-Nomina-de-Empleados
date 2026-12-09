@@ -195,14 +195,18 @@ public class Empleado {
                     "El empleado tiene un rol de pagos abierto (ABI). Debe resolverlo antes de inactivarlo."
             );
         }
-        EmpleadoMD.cambiarEstado(conn, idLimpio, "INA");
+        if (!EmpleadoMD.cambiarEstado(conn, idLimpio, "INA")) {
+            throw new IllegalArgumentException("No se encontró el empleado seleccionado.");
+        }
     }
 
     public static void reintegrarEmpleadoDP(Connection conn, String idEmpleado) throws SQLException {
         if (idEmpleado == null || idEmpleado.trim().isEmpty()) {
             throw new IllegalArgumentException("El código del empleado es obligatorio.");
         }
-        EmpleadoMD.cambiarEstado(conn, idEmpleado.trim(), "ACT");
+        if (!EmpleadoMD.cambiarEstado(conn, idEmpleado.trim(), "ACT")) {
+            throw new IllegalArgumentException("No se encontró el empleado seleccionado.");
+        }
     }
 
     public static ArrayList<Empleado> consultarActivosDP(Connection conn) throws SQLException {

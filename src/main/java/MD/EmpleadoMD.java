@@ -109,10 +109,10 @@ public final class EmpleadoMD {
                 + "EMPNOMBRE2=?, EMPAPELLIDO1=?, EMPAPELLIDO2=?, EMPSEXO=?, EMPFECHANACIMIENTO=?, "
                 + "EMPTIPOSANGRE=?, EMPTIPOCONTRATO=?, EMPMAIL=?, EMPCIUDAD=?, EMPDIRECCION=?, "
                 + "EMPTELEFONO=?, EMPCELULAR=?, EMPSUELDOBASE=?, EMPBANCO=?, EMPCUENTA=?, "
-                + "EMPFECHAINGRESO=?, EMPESTADO=? WHERE IDEMPLEADO=?";
+                + "EMPFECHAINGRESO=? WHERE IDEMPLEADO=?";
         try (PreparedStatement ps = conexion.prepareStatement(sql)) {
             asignar(ps, e, true);
-            ps.setString(22, e.getIdEmpleado());
+            ps.setString(21, e.getIdEmpleado());
             return ps.executeUpdate() > 0;
         }
     }
@@ -184,7 +184,7 @@ public final class EmpleadoMD {
         ps.setString(i++, e.getEmpTelefono()); ps.setString(i++, e.getEmpCelular());
         ps.setDouble(i++, e.getEmpSueldoBase()); ps.setString(i++, e.getEmpBanco());
         ps.setString(i++, e.getEmpCuenta()); ps.setDate(i++, Date.valueOf(e.getEmpFechaIngreso()));
-        ps.setString(i, e.getEmpEstado());
+        if (!edicion) ps.setString(i, e.getEmpEstado());
     }
 
     private static Empleado mapear(ResultSet rs) throws SQLException {
