@@ -31,7 +31,7 @@ public class Sesion {
     }
 
     public boolean esSoloConsulta() {
-        return "rol_jefe".equals(this.rolActivo) || "rol_auxiliar".equals(this.rolActivo);
+        return !puedeAdministrarEstructura();
     }
 
     public String getUsuario() {

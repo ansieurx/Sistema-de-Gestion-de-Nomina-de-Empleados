@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import util.TextoUtil;
 
 /** Acceso a datos para el catálogo de empleados. */
 public final class EmpleadoMD {
@@ -39,14 +40,20 @@ public final class EmpleadoMD {
 
     public static ArrayList<Empleado> buscarPorCriterio(Connection conn, String criterio) throws SQLException {
         ArrayList<Empleado> lista = new ArrayList<>();
-        String patron = "%" + (criterio != null ? criterio.trim() : "") + "%";
+        String patron = "%" + TextoUtil.normalizarTexto(criterio) + "%";
+        String origen = "áéíóúàèìòùäëïöüâêîôûñ";
+        String destino = "aeiouaeiouaeiouaeioun";
         String sql = SELECT_BASE
-                + "WHERE e.IDEMPLEADO ILIKE ? OR e.EMPAPELLIDO1 ILIKE ? OR COALESCE(e.EMPAPELLIDO2, '') ILIKE ? "
+                + "WHERE translate(LOWER(e.IDEMPLEADO), '" + origen + "', '" + destino + "') LIKE ? "
+                + "OR translate(LOWER(e.EMPAPELLIDO1), '" + origen + "', '" + destino + "') LIKE ? "
+                + "OR translate(LOWER(COALESCE(e.EMPAPELLIDO2, '')), '" + origen + "', '" + destino + "') LIKE ? "
+                + "OR translate(LOWER(e.EMPNOMBRE1), '" + origen + "', '" + destino + "') LIKE ? "
                 + "ORDER BY e.EMPAPELLIDO1, e.EMPNOMBRE1";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, patron);
             ps.setString(2, patron);
             ps.setString(3, patron);
+            ps.setString(4, patron);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) lista.add(mapear(rs));
             }
@@ -102,10 +109,10 @@ public final class EmpleadoMD {
                 + "EMPNOMBRE2=?, EMPAPELLIDO1=?, EMPAPELLIDO2=?, EMPSEXO=?, EMPFECHANACIMIENTO=?, "
                 + "EMPTIPOSANGRE=?, EMPTIPOCONTRATO=?, EMPMAIL=?, EMPCIUDAD=?, EMPDIRECCION=?, "
                 + "EMPTELEFONO=?, EMPCELULAR=?, EMPSUELDOBASE=?, EMPBANCO=?, EMPCUENTA=?, "
-                + "EMPFECHAINGRESO=?, EMPESTADO=? WHERE IDEMPLEADO=?";
+                + "EMPFECHAINGRESO=? WHERE IDEMPLEADO=?";
         try (PreparedStatement ps = conexion.prepareStatement(sql)) {
             asignar(ps, e, true);
-            ps.setString(22, e.getIdEmpleado());
+            ps.setString(21, e.getIdEmpleado());
             return ps.executeUpdate() > 0;
         }
     }
@@ -125,6 +132,36 @@ public final class EmpleadoMD {
             }
         }
         return String.format("EMP-%03d", max + 1);
+    }
+
+    public static ArrayList<Empleado> consultarActivos(Connection conn) throws SQLException {
+        ArrayList<Empleado> lista = new ArrayList<>();
+        String sql = SELECT_BASE + "WHERE TRIM(e.EMPESTADO) = 'ACT' ORDER BY e.IDEMPLEADO";
+        try (PreparedStatement ps = conn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) lista.add(mapear(rs));
+        }
+        return lista;
+    }
+
+    public static boolean tieneRolAbierto(Connection conn, String idEmpleado) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM EMPLEADOXPAGOS ep "
+                + "INNER JOIN PAGOS p ON ep.IDPAGO = p.IDPAGO "
+                + "WHERE ep.IDEMPLEADO = ? AND TRIM(p.PAESTADO) = 'ABI'";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, idEmpleado != null ? idEmpleado.trim() : "");
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
+
+    public static boolean cambiarEstado(Connection conn, String idEmpleado, String nuevoEstado) throws SQLException {
+        String sql = "UPDATE EMPLEADOS SET EMPESTADO = ? WHERE IDEMPLEADO = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, nuevoEstado);
+            ps.setString(2, idEmpleado != null ? idEmpleado.trim() : "");
+            return ps.executeUpdate() > 0;
+        }
     }
 
     public static boolean eliminar(Connection conexion, String id) throws SQLException {
@@ -147,7 +184,7 @@ public final class EmpleadoMD {
         ps.setString(i++, e.getEmpTelefono()); ps.setString(i++, e.getEmpCelular());
         ps.setDouble(i++, e.getEmpSueldoBase()); ps.setString(i++, e.getEmpBanco());
         ps.setString(i++, e.getEmpCuenta()); ps.setDate(i++, Date.valueOf(e.getEmpFechaIngreso()));
-        ps.setString(i, e.getEmpEstado());
+        if (!edicion) ps.setString(i, e.getEmpEstado());
     }
 
     private static Empleado mapear(ResultSet rs) throws SQLException {

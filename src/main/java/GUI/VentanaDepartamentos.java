@@ -6,6 +6,8 @@ import DP.Sesion;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.sql.SQLException;
@@ -24,13 +26,15 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 import util.ManejadorErroresSQL;
+import util.TextoUtil;
 
 /** CRUD de departamentos con asignación opcional de responsable. */
 public class VentanaDepartamentos extends JFrame {
     private final Sesion sesion;
     private final List<Departamento> departamentos = new ArrayList<>();
+    private final List<Departamento> departamentosFiltrados = new ArrayList<>();
     private final JTextField id = new JTextField(14), nombre = new JTextField(20), centro = new JTextField(16);
-    private final JTextField telefono = new JTextField(14), correo = new JTextField(20);
+    private final JTextField telefono = new JTextField(14), correo = new JTextField(20), txtBuscar = new JTextField(20);
     private final JComboBox<Empleado> responsable = new JComboBox<>();
     private final JComboBox<String> estado = new JComboBox<>(new String[]{"ACT", "INA"});
     private final DefaultTableModel modelo = new DefaultTableModel(new String[]{"Código", "Nombre", "Centro de costo", "Responsable", "Teléfono", "Correo", "Estado"}, 0) {
@@ -38,6 +42,7 @@ public class VentanaDepartamentos extends JFrame {
     };
     private final JTable tabla = new JTable(modelo);
     private final JButton guardar = new JButton("Guardar"), actualizar = new JButton("Actualizar"), eliminar = new JButton("Eliminar");
+    private final JButton btnBuscar = new JButton("Buscar"), btnMostrarTodos = new JButton("Mostrar Todos");
 
     public VentanaDepartamentos(Sesion sesion) {
         this.sesion = sesion; setTitle("Gestión de Departamentos"); setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -57,7 +62,18 @@ public class VentanaDepartamentos extends JFrame {
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); tabla.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) { cargarSeleccion(); }
         });
-        principal.add(superior, BorderLayout.NORTH); principal.add(new JScrollPane(tabla), BorderLayout.CENTER); setContentPane(principal);
+        JPanel barraBusqueda = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        barraBusqueda.add(new JLabel("Buscar (código, nombre o centro):"));
+        barraBusqueda.add(txtBuscar); barraBusqueda.add(btnBuscar); barraBusqueda.add(btnMostrarTodos);
+        txtBuscar.addActionListener(e -> filtrarDepartamentos());
+        txtBuscar.addKeyListener(new KeyAdapter() {
+            @Override public void keyReleased(KeyEvent e) { filtrarDepartamentos(); }
+        });
+        btnBuscar.addActionListener(e -> filtrarDepartamentos());
+        btnMostrarTodos.addActionListener(e -> { txtBuscar.setText(""); filtrarDepartamentos(); });
+        JPanel panelTabla = new JPanel(new BorderLayout(4, 4));
+        panelTabla.add(barraBusqueda, BorderLayout.NORTH); panelTabla.add(new JScrollPane(tabla), BorderLayout.CENTER);
+        principal.add(superior, BorderLayout.NORTH); principal.add(panelTabla, BorderLayout.CENTER); setContentPane(principal);
     }
     private void agregar(JPanel p, String etiqueta, java.awt.Component componente) { p.add(new JLabel(etiqueta)); p.add(componente); }
     private void aplicarPermisos() {
@@ -76,11 +92,24 @@ public class VentanaDepartamentos extends JFrame {
     private void cargarDatos() {
         if (sesion == null || sesion.getConexionActiva() == null) return;
         try {
-            departamentos.clear(); departamentos.addAll(Departamento.consultarTodosDP(sesion.getConexionActiva())); modelo.setRowCount(0);
-            for (Departamento d : departamentos) modelo.addRow(new Object[]{d.getIdDepartamentos(), d.getDepNombre(), d.getDepCentroCostos(),
-                    d.getNombreResponsable() == null || d.getNombreResponsable().isBlank() ? "Sin asignar" : d.getNombreResponsable(),
-                    d.getDepTelefono(), d.getDepMail(), d.getDepEstado()});
+            departamentos.clear(); departamentos.addAll(Departamento.consultarTodosDP(sesion.getConexionActiva()));
+            filtrarDepartamentos();
         } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
+    }
+    private void filtrarDepartamentos() {
+        String filtro = TextoUtil.normalizarTexto(txtBuscar.getText());
+        departamentosFiltrados.clear(); modelo.setRowCount(0);
+        for (Departamento d : departamentos) {
+            String codigo = TextoUtil.normalizarTexto(d.getIdDepartamentos());
+            String nombreDep = TextoUtil.normalizarTexto(d.getDepNombre());
+            String centroCostos = TextoUtil.normalizarTexto(d.getDepCentroCostos());
+            if (filtro.isEmpty() || codigo.contains(filtro) || nombreDep.contains(filtro) || centroCostos.contains(filtro)) {
+                departamentosFiltrados.add(d);
+                modelo.addRow(new Object[]{d.getIdDepartamentos(), d.getDepNombre(), d.getDepCentroCostos(),
+                        d.getNombreResponsable() == null || d.getNombreResponsable().isBlank() ? "Sin asignar" : d.getNombreResponsable(),
+                        d.getDepTelefono(), d.getDepMail(), d.getDepEstado()});
+            }
+        }
     }
     private Departamento formulario() {
         Departamento d = new Departamento(id.getText(), nombre.getText(), centro.getText(),
@@ -115,7 +144,7 @@ public class VentanaDepartamentos extends JFrame {
     }
     private void cargarSeleccion() {
         int fila = tabla.getSelectedRow(); if (fila < 0) return;
-        Departamento d = departamentos.get(tabla.convertRowIndexToModel(fila)); id.setText(d.getIdDepartamentos()); id.setEditable(false);
+        Departamento d = departamentosFiltrados.get(tabla.convertRowIndexToModel(fila)); id.setText(d.getIdDepartamentos()); id.setEditable(false);
         nombre.setText(d.getDepNombre()); centro.setText(d.getDepCentroCostos()); telefono.setText(d.getDepTelefono()); correo.setText(d.getDepMail()); estado.setSelectedItem(d.getDepEstado());
         seleccionarResponsable(d.getIdEmpleadoResponsable());
         // El selector queda habilitado en edición para asignar, cambiar o retirar al responsable.

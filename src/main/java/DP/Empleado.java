@@ -185,6 +185,34 @@ public class Empleado {
         return EmpleadoMD.buscarPorCriterio(conn, criterio.trim());
     }
 
+    public static void inactivarEmpleadoDP(Connection conn, String idEmpleado) throws SQLException {
+        if (idEmpleado == null || idEmpleado.trim().isEmpty()) {
+            throw new IllegalArgumentException("El código del empleado es obligatorio.");
+        }
+        String idLimpio = idEmpleado.trim();
+        if (EmpleadoMD.tieneRolAbierto(conn, idLimpio)) {
+            throw new IllegalArgumentException(
+                    "El empleado tiene un rol de pagos abierto (ABI). Debe resolverlo antes de inactivarlo."
+            );
+        }
+        if (!EmpleadoMD.cambiarEstado(conn, idLimpio, "INA")) {
+            throw new IllegalArgumentException("No se encontró el empleado seleccionado.");
+        }
+    }
+
+    public static void reintegrarEmpleadoDP(Connection conn, String idEmpleado) throws SQLException {
+        if (idEmpleado == null || idEmpleado.trim().isEmpty()) {
+            throw new IllegalArgumentException("El código del empleado es obligatorio.");
+        }
+        if (!EmpleadoMD.cambiarEstado(conn, idEmpleado.trim(), "ACT")) {
+            throw new IllegalArgumentException("No se encontró el empleado seleccionado.");
+        }
+    }
+
+    public static ArrayList<Empleado> consultarActivosDP(Connection conn) throws SQLException {
+        return EmpleadoMD.consultarActivos(conn);
+    }
+
     public boolean eliminarDP(Connection conexion) throws SQLException {
         if (esVacio(idEmpleado)) throw new IllegalArgumentException("El código del empleado es obligatorio.");
         return EmpleadoMD.eliminar(conexion, getIdEmpleado());

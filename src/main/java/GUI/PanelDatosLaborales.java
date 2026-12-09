@@ -25,6 +25,7 @@ public class PanelDatosLaborales extends JPanel {
         add(new JLabel("Cargo")); add(cargo); add(new JLabel("Departamento")); add(departamento);
         add(new JLabel("Tipo de contrato")); add(contrato); add(new JLabel("Fecha de ingreso (AAAA-MM-DD)")); add(ingreso);
         add(new JLabel("Estado")); add(estado);
+        estado.setEnabled(false);
     }
     public void cargarCatalogos(List<Cargo> cargos, List<Departamento> departamentos) {
         cargo.removeAllItems(); for (Cargo c : cargos) cargo.addItem(c);
@@ -47,7 +48,7 @@ public class PanelDatosLaborales extends JPanel {
         contrato.setSelectedIndex(0); estado.setSelectedItem("ACT"); ingreso.setText("");
     }
     public void setEditable(boolean editable) {
-        cargo.setEnabled(editable); departamento.setEnabled(editable); contrato.setEnabled(editable); estado.setEnabled(editable);
+        cargo.setEnabled(editable); departamento.setEnabled(editable); contrato.setEnabled(editable); estado.setEnabled(false);
         ingreso.setEnabled(editable); ingreso.setEditable(editable);
     }
     private void seleccionarCargo(String id) { for (int i=0;i<cargo.getItemCount();i++) if (cargo.getItemAt(i).getIdRol().equals(id)) cargo.setSelectedIndex(i); }

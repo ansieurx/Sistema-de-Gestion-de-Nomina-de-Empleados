@@ -66,6 +66,12 @@ public class ManejadorErroresSQL {
         if (mensajeMayus.contains("UQ_ROLES_DESCRIPCION")) {
             return "El cargo ya existe";
         }
+        if (mensajeMayus.contains("BONIFICACIONES") || mensajeMayus.contains("IDBONIFICACION")) {
+            return "El código o descripción del concepto de ingreso ya existe en el catálogo.";
+        }
+        if (mensajeMayus.contains("DESCUENTOS") || mensajeMayus.contains("IDDESCUENTOS")) {
+            return "El código o descripción del concepto de descuento ya existe en el catálogo.";
+        }
         if (mensajeMayus.contains("PK_")) {
             return "El código identificador ingresado ya existe. Ingrese uno diferente.";
         }
@@ -102,6 +108,12 @@ public class ManejadorErroresSQL {
         }
         if (mensajeMayus.contains("DEPARTAMENTOS") || mensajeMayus.contains("FK_EMPLEADO_PERTENECE")) {
             return "No se puede eliminar este departamento porque tiene colaboradores asignados.";
+        }
+        if (mensajeMayus.contains("BONIFICACIONES") || mensajeMayus.contains("IDBONIFICACION")) {
+            return "No se puede eliminar este concepto de ingreso porque está vinculado a otros registros del sistema. Cámbielo a estado Inactivo (INA).";
+        }
+        if (mensajeMayus.contains("DESCUENTOS") || mensajeMayus.contains("IDDESCUENTOS")) {
+            return "No se puede eliminar este concepto de descuento porque está vinculado a otros registros del sistema. Cámbielo a estado Inactivo (INA).";
         }
         return "No se puede completar la operación porque el registro está vinculado a otros datos del sistema.";
     }
