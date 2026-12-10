@@ -81,15 +81,13 @@ public class MenuPrincipal extends JFrame {
             }
         });
 
-        JButton btnNomina = new JButton("Módulo de Nómina y Pagos");
-        btnNomina.setEnabled(sesion.esSoloConsulta());
-        if (!sesion.esSoloConsulta()) {
-            btnNomina.setToolTipText("Disponible únicamente para rol_jefe o rol_auxiliar");
-        }
+        JButton btnNomina = new JButton("Generación y Gestión de Rol de Pagos");
+        boolean tieneAccesoNomina = sesion.esSoloConsulta() || sesion.puedeAdministrarEstructura();
+        btnNomina.setEnabled(tieneAccesoNomina);
         btnNomina.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                mostrarModuloEnConstruccion("Módulo de Nómina y Pagos");
+                abrirModuloRolPagos();
             }
         });
 
@@ -124,13 +122,17 @@ public class MenuPrincipal extends JFrame {
         return "Sin rol";
     }
 
-    private void mostrarModuloEnConstruccion(String nombreModulo) {
-        JOptionPane.showMessageDialog(
-                this,
-                "Módulo en construcción: " + nombreModulo,
-                "Información",
-                JOptionPane.INFORMATION_MESSAGE
-        );
+    private void abrirModuloRolPagos() {
+        if ("rol_jefe".equalsIgnoreCase(sesion.getRolActivo())) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Acceso restringido: solo el Auxiliar de TTHH puede generar el rol de pagos mensual.",
+                    "Acceso Restringido",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+        new VentanaRolPagos(sesion).setVisible(true);
     }
 
     private void cerrarSesion() {
