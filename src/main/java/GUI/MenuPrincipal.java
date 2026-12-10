@@ -82,14 +82,11 @@ public class MenuPrincipal extends JFrame {
         });
 
         JButton btnNomina = new JButton("Módulo de Nómina y Pagos");
-        btnNomina.setEnabled(sesion.esSoloConsulta());
-        if (!sesion.esSoloConsulta()) {
-            btnNomina.setToolTipText("Disponible únicamente para rol_jefe o rol_auxiliar");
-        }
+        btnNomina.setEnabled(sesion != null && sesion.getRolActivo() != null);
         btnNomina.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                mostrarModuloEnConstruccion("Módulo de Nómina y Pagos");
+                abrirOpcionesNomina();
             }
         });
 
@@ -122,6 +119,28 @@ public class MenuPrincipal extends JFrame {
             return "Auxiliar";
         }
         return "Sin rol";
+    }
+
+    private void abrirOpcionesNomina() {
+        Object[] opciones = {
+            "Catálogo de Conceptos de Nómina",
+            "Generación y Gestión de Rol de Pagos"
+        };
+        int seleccion = JOptionPane.showOptionDialog(
+                this,
+                "Seleccione una opción del Módulo de Nómina:",
+                "Módulo de Nómina y Pagos",
+                JOptionPane.DEFAULT_OPTION,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                opciones,
+                opciones[0]
+        );
+        if (seleccion == 0) {
+            new VentanaConceptos(sesion).setVisible(true);
+        } else if (seleccion == 1) {
+            mostrarModuloEnConstruccion("Generación de Rol de Pagos (Día 5)");
+        }
     }
 
     private void mostrarModuloEnConstruccion(String nombreModulo) {
