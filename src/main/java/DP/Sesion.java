@@ -34,6 +34,10 @@ public class Sesion {
         return "rol_jefe".equals(this.rolActivo) || "rol_auxiliar".equals(this.rolActivo);
     }
 
+    public boolean puedeGenerarRolPagos() {
+        return "rol_auxiliar".equalsIgnoreCase(this.rolActivo);
+    }
+
     public String getUsuario() {
         return usuario;
     }
