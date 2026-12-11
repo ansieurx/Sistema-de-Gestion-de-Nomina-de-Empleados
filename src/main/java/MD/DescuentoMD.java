@@ -63,6 +63,16 @@ public class DescuentoMD {
         return ejecutarConsulta(conn, sql);
     }
 
+    public static boolean existeActivo(Connection conn, String idDescuento) throws SQLException {
+        String sql = "SELECT 1 FROM DESCUENTOS WHERE IDDESCUENTOS = ? AND TRIM(DESESTADO) = 'ACT'";
+        try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
+            sentencia.setString(1, idDescuento);
+            try (ResultSet resultado = sentencia.executeQuery()) {
+                return resultado.next();
+            }
+        }
+    }
+
     public static List<Descuento> consultarActivos(Connection conn) throws SQLException {
         String sql = "SELECT IDDESCUENTOS, DESDESCRIPCION, DESVALOR, DESESTADO "
                 + "FROM DESCUENTOS WHERE TRIM(DESESTADO) = 'ACT' ORDER BY IDDESCUENTOS";

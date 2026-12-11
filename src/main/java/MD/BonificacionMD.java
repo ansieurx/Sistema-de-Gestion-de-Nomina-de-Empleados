@@ -63,6 +63,16 @@ public class BonificacionMD {
         return ejecutarConsulta(conn, sql);
     }
 
+    public static boolean existeActivo(Connection conn, String idBonificacion) throws SQLException {
+        String sql = "SELECT 1 FROM BONIFICACIONES WHERE IDBONIFICACION = ? AND TRIM(BONESTADO) = 'ACT'";
+        try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
+            sentencia.setString(1, idBonificacion);
+            try (ResultSet resultado = sentencia.executeQuery()) {
+                return resultado.next();
+            }
+        }
+    }
+
     public static List<Bonificacion> consultarActivos(Connection conn) throws SQLException {
         String sql = "SELECT IDBONIFICACION, BONDESCRIPCION, BONVALOR, BONESTADO "
                 + "FROM BONIFICACIONES WHERE TRIM(BONESTADO) = 'ACT' ORDER BY IDBONIFICACION";

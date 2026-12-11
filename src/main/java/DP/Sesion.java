@@ -38,6 +38,10 @@ public class Sesion {
         return !puedeAdministrarEstructura();
     }
 
+    public boolean puedeGenerarRolPagos() {
+        return "rol_auxiliar".equalsIgnoreCase(this.rolActivo);
+    }
+
     public String getUsuario() {
         return usuario;
     }

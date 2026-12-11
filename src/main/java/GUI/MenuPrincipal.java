@@ -139,17 +139,21 @@ public class MenuPrincipal extends JFrame {
         if (seleccion == 0) {
             new VentanaConceptos(sesion).setVisible(true);
         } else if (seleccion == 1) {
-            mostrarModuloEnConstruccion("Generación de Rol de Pagos (Día 5)");
+            abrirModuloRolPagos();
         }
     }
 
-    private void mostrarModuloEnConstruccion(String nombreModulo) {
-        JOptionPane.showMessageDialog(
-                this,
-                "Módulo en construcción: " + nombreModulo,
-                "Información",
-                JOptionPane.INFORMATION_MESSAGE
-        );
+    private void abrirModuloRolPagos() {
+        if ("rol_jefe".equalsIgnoreCase(sesion.getRolActivo())) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Acceso restringido: solo el Auxiliar de TTHH puede generar el rol de pagos mensual.",
+                    "Acceso Restringido",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+        new VentanaRolPagos(sesion).setVisible(true);
     }
 
     private void cerrarSesion() {
