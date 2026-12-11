@@ -1,8 +1,12 @@
 package DP;
 
 import MD.EmpleadoXPagoMD;
+import MD.PagoMD;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -51,6 +55,111 @@ public class EmpleadoXPago {
         return EmpleadoXPagoMD.consultarPorPago(conn, codigoPago);
     }
 
+    public static boolean recalcularMontosDP(Connection conn, String idPago, String idEmpleado)
+            throws SQLException {
+        String codigoPago = limpiarTexto(idPago);
+        String codigoEmpleado = limpiarTexto(idEmpleado);
+        return ejecutarEnRolAbierto(conn, codigoPago, codigoEmpleado,
+                () -> EmpleadoXPagoMD.recalcularMontosEmpleado(conn, codigoPago, codigoEmpleado));
+    }
+
+    @FunctionalInterface
+    interface OperacionAjuste {
+        boolean ejecutar() throws SQLException;
+    }
+
+    static boolean registrarCambioDeAjuste(Connection conn, String idPago, String idEmpleado,
+                                           OperacionAjuste cambio) throws SQLException {
+        return ejecutarEnRolAbierto(conn, idPago, idEmpleado, () -> {
+            if (!cambio.ejecutar()) {
+                return false;
+            }
+            if (!EmpleadoXPagoMD.recalcularMontosEmpleado(conn, idPago, idEmpleado)) {
+                throw new SQLException("No se pudieron recalcular los montos del colaborador.");
+            }
+            return true;
+        });
+    }
+
+    static void validarReferenciaAjuste(Connection conn, String idPago, String idEmpleado)
+            throws SQLException {
+        if (conn == null || conn.isClosed()) {
+            throw new IllegalArgumentException("La conexión a la base de datos no está disponible.");
+        }
+        if (idPago.isEmpty() || idEmpleado.isEmpty()) {
+            throw new IllegalArgumentException("El código del rol de pagos y del empleado son obligatorios.");
+        }
+    }
+
+    static void validarConceptoActivo(boolean activo) {
+        if (!activo) {
+            throw new IllegalArgumentException("El concepto seleccionado no existe en el catálogo o se encuentra inactivo.");
+        }
+    }
+
+    static void validarValorAjuste(BigDecimal valor) {
+        if (valor == null || valor.setScale(2, RoundingMode.HALF_UP).signum() <= 0) {
+            throw new IllegalArgumentException("El valor del ajuste debe ser mayor a cero.");
+        }
+    }
+
+    private static boolean ejecutarEnRolAbierto(Connection conn, String idPago, String idEmpleado,
+                                                OperacionAjuste operacion) throws SQLException {
+        validarReferenciaAjuste(conn, idPago, idEmpleado);
+        boolean transaccionPropia = conn.getAutoCommit();
+        Savepoint puntoDeRetorno = null;
+        if (transaccionPropia) {
+            conn.setAutoCommit(false);
+        } else {
+            puntoDeRetorno = conn.setSavepoint();
+        }
+
+        try {
+            validarYBloquearDetalle(conn, idPago, idEmpleado);
+            boolean resultado = operacion.ejecutar();
+            if (transaccionPropia) {
+                conn.commit();
+            } else {
+                conn.releaseSavepoint(puntoDeRetorno);
+            }
+            return resultado;
+        } catch (SQLException | RuntimeException error) {
+            try {
+                if (transaccionPropia) {
+                    conn.rollback();
+                } else {
+                    conn.rollback(puntoDeRetorno);
+                    conn.releaseSavepoint(puntoDeRetorno);
+                }
+            } catch (SQLException errorRollback) {
+                // Restaurar el autocommit tras un rollback fallido podría confirmar cambios parciales.
+                transaccionPropia = false;
+                error.addSuppressed(errorRollback);
+            }
+            throw error;
+        } finally {
+            if (transaccionPropia) {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    private static void validarYBloquearDetalle(Connection conn, String idPago, String idEmpleado)
+            throws SQLException {
+        if (!PagoMD.bloquearParaAjustes(conn, idPago)) {
+            throw new IllegalArgumentException("El rol de pagos seleccionado no existe.");
+        }
+        Pago pago = PagoMD.consultarPorId(conn, idPago);
+        if (!"ABI".equals(pago.getPaEstado().trim())) {
+            throw new IllegalArgumentException(
+                    "No se pueden registrar ni modificar ajustes en un rol de pagos que no esté abierto (ABI).");
+        }
+        if (!EmpleadoXPagoMD.existeEmpleadoEnPago(conn, idPago, idEmpleado)
+                || !EmpleadoXPagoMD.bloquearEmpleadoEnPago(conn, idPago, idEmpleado)) {
+            throw new IllegalArgumentException("El colaborador no está registrado en este rol de pagos.");
+        }
+    }
+
     /** Recalcula el valor neto a depositar: (sueldo base + bonificaciones) - descuentos. */
     public final void recalcularNeto() {
         double totalIngresos = getTotalIngresos();
@@ -95,7 +204,7 @@ public class EmpleadoXPago {
         return Math.round(valor * 100.0) / 100.0;
     }
 
-    private static String limpiarTexto(String texto) {
+    static String limpiarTexto(String texto) {
         return texto == null ? "" : texto.trim();
     }
 

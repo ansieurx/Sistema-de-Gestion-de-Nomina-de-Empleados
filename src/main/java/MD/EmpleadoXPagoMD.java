@@ -63,6 +63,46 @@ public final class EmpleadoXPagoMD {
         return lista;
     }
 
+    public static boolean bloquearEmpleadoEnPago(Connection conn, String idPago, String idEmpleado)
+            throws SQLException {
+        String sql = "SELECT 1 FROM EMPLEADOXPAGOS WHERE IDPAGO = ? AND IDEMPLEADO = ? FOR UPDATE";
+        try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
+            sentencia.setString(1, idPago);
+            sentencia.setString(2, idEmpleado);
+            try (ResultSet resultado = sentencia.executeQuery()) {
+                return resultado.next();
+            }
+        }
+    }
+
+    public static boolean recalcularMontosEmpleado(Connection conn, String idPago, String idEmpleado)
+            throws SQLException {
+        String sql = """
+                WITH montos AS (
+                    SELECT
+                        COALESCE((SELECT SUM(BEVALOR) FROM BONIFICACIONESXEMPLEADO
+                                  WHERE IDPAGO = ? AND IDEMPLEADO = ?), 0) AS bonificaciones,
+                        COALESCE((SELECT SUM(DEVALOR) FROM DESCUENTOSXEMPLEADOS
+                                  WHERE IDPAGO = ? AND IDEMPLEADO = ?), 0) AS descuentos
+                )
+                UPDATE EMPLEADOXPAGOS AS detalle
+                   SET EPBONIFICACIONES = montos.bonificaciones,
+                       EPDESCUENTOS = montos.descuentos,
+                       EPVALORNETO = detalle.EPSUELDO + montos.bonificaciones - montos.descuentos
+                  FROM montos
+                 WHERE detalle.IDPAGO = ? AND detalle.IDEMPLEADO = ?
+                """;
+        try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
+            sentencia.setString(1, idPago);
+            sentencia.setString(2, idEmpleado);
+            sentencia.setString(3, idPago);
+            sentencia.setString(4, idEmpleado);
+            sentencia.setString(5, idPago);
+            sentencia.setString(6, idEmpleado);
+            return sentencia.executeUpdate() == 1;
+        }
+    }
+
     private static EmpleadoXPago mapear(ResultSet rs) throws SQLException {
         EmpleadoXPago detalle = new EmpleadoXPago();
         detalle.setIdPago(rs.getString("IDPAGO"));
