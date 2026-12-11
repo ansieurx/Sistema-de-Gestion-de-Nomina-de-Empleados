@@ -30,6 +30,10 @@ public class Sesion {
         return "rol_gerente".equals(this.rolActivo);
     }
 
+    public boolean puedeAdministrarConceptos() {
+        return "rol_jefe".equalsIgnoreCase(this.rolActivo);
+    }
+
     public boolean esSoloConsulta() {
         return !puedeAdministrarEstructura();
     }

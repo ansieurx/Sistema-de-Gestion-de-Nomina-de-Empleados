@@ -74,6 +74,16 @@ public final class PagoMD {
         return null;
     }
 
+    public static boolean bloquearParaAjustes(Connection conn, String idPago) throws SQLException {
+        String sql = "SELECT 1 FROM PAGOS WHERE IDPAGO = ? FOR SHARE";
+        try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
+            sentencia.setString(1, idPago);
+            try (ResultSet resultado = sentencia.executeQuery()) {
+                return resultado.next();
+            }
+        }
+    }
+
     public static boolean insertar(Connection conn, Pago pago) throws SQLException {
         String sql = "INSERT INTO PAGOS "
                 + "(IDPAGO, PADESCRIPCION, PAANIO, PAMES, PAFECHAINICIO, PAFECHAFIN, PAESTADO) "

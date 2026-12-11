@@ -37,9 +37,12 @@ public class VentanaRolPagos extends JFrame {
     };
 
     private final Sesion sesion;
+    private final List<Pago> pagosCargados = new ArrayList<>();
+    private final List<EmpleadoXPago> detallesCargados = new ArrayList<>();
     private JComboBox<Integer> cmbAnio;
     private JComboBox<String> cmbMes;
     private JButton btnGenerarRol;
+    private JButton btnGestionarAjustes;
     private JButton btnRefrescar;
     private JButton btnCerrar;
     private JTable tblPagos;
@@ -129,9 +132,14 @@ public class VentanaRolPagos extends JFrame {
         tblDetalles.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         JPanel panelInferior = new JPanel(new BorderLayout(4, 4));
+        JPanel barraDetalles = new JPanel(new BorderLayout());
         JLabel lblDetalles = new JLabel("Detalle por Colaborador");
         lblDetalles.setFont(new Font("SansSerif", Font.BOLD, 12));
-        panelInferior.add(lblDetalles, BorderLayout.NORTH);
+        btnGestionarAjustes = new JButton("Gestionar Bonificaciones y Descuentos");
+        btnGestionarAjustes.addActionListener(e -> abrirDialogoAjustes());
+        barraDetalles.add(lblDetalles, BorderLayout.WEST);
+        barraDetalles.add(btnGestionarAjustes, BorderLayout.EAST);
+        panelInferior.add(barraDetalles, BorderLayout.NORTH);
         panelInferior.add(new JScrollPane(tblDetalles), BorderLayout.CENTER);
 
         JSplitPane divisor = new JSplitPane(JSplitPane.VERTICAL_SPLIT, panelSuperior, panelInferior);
@@ -240,6 +248,8 @@ public class VentanaRolPagos extends JFrame {
     }
 
     private void cargarRolesDePago(String idSeleccionar) {
+        pagosCargados.clear();
+        detallesCargados.clear();
         modeloPagos.setRowCount(0);
         modeloDetalles.setRowCount(0);
         if (sesion == null || sesion.getConexionActiva() == null) {
@@ -248,6 +258,7 @@ public class VentanaRolPagos extends JFrame {
 
         try {
             List<Pago> pagos = Pago.consultarTodosDP(sesion.getConexionActiva());
+            pagosCargados.addAll(pagos);
             int filaASeleccionar = -1;
             for (int i = 0; i < pagos.size(); i++) {
                 Pago p = pagos.get(i);
@@ -280,6 +291,7 @@ public class VentanaRolPagos extends JFrame {
 
     private void cargarDetalleSeleccionado() {
         String idPago = obtenerIdPagoSeleccionado();
+        detallesCargados.clear();
         modeloDetalles.setRowCount(0);
         if (idPago == null || sesion == null || sesion.getConexionActiva() == null) {
             return;
@@ -290,6 +302,7 @@ public class VentanaRolPagos extends JFrame {
                     sesion.getConexionActiva(),
                     idPago
             );
+            detallesCargados.addAll(detalles);
             List<String> afectados = new ArrayList<>();
             for (EmpleadoXPago det : detalles) {
                 boolean alerta = det.esDescuentoMayorAIngresos();
@@ -324,6 +337,25 @@ public class VentanaRolPagos extends JFrame {
         } catch (SQLException ex) {
             ManejadorErroresSQL.mostrarError(this, ex);
         }
+    }
+
+    private void abrirDialogoAjustes() {
+        int filaPago = tblPagos.getSelectedRow();
+        if (filaPago < 0 || filaPago >= pagosCargados.size()) {
+            JOptionPane.showMessageDialog(this, "Seleccione un rol de pagos en la tabla superior.",
+                    "Validación", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int filaDetalle = tblDetalles.getSelectedRow();
+        if (filaDetalle < 0 || filaDetalle >= detallesCargados.size()) {
+            JOptionPane.showMessageDialog(this, "Seleccione un colaborador en la tabla de detalle.",
+                    "Validación", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Pago pagoSeleccionado = pagosCargados.get(tblPagos.convertRowIndexToModel(filaPago));
+        EmpleadoXPago empleadoSeleccionado = detallesCargados.get(tblDetalles.convertRowIndexToModel(filaDetalle));
+        new DialogoAjustesRol(this, sesion, pagoSeleccionado, empleadoSeleccionado).setVisible(true);
+        cargarRolesDePago(pagoSeleccionado.getIdPago());
     }
 
     private String obtenerIdPagoSeleccionado() {
