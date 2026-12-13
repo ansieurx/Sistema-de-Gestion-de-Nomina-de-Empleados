@@ -79,6 +79,26 @@ public class DescuentoMD {
         return ejecutarConsulta(conn, sql);
     }
 
+    public static String generarSiguienteCodigo(Connection conn) throws SQLException {
+        int max = 0;
+        try (PreparedStatement ps = conn.prepareStatement("SELECT IDDESCUENTOS FROM DESCUENTOS");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String codigo = rs.getString(1);
+                if (codigo != null) {
+                    String limpio = codigo.trim().toUpperCase();
+                    if (limpio.matches("DES-\\d+")) {
+                        int numero = Integer.parseInt(limpio.substring(4));
+                        if (numero > max) {
+                            max = numero;
+                        }
+                    }
+                }
+            }
+        }
+        return String.format("DES-%03d", max + 1);
+    }
+
     private static List<Descuento> ejecutarConsulta(Connection conn, String sql) throws SQLException {
         List<Descuento> lista = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql);

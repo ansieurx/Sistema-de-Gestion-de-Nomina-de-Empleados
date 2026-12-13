@@ -3,6 +3,7 @@ package GUI;
 import DP.Cargo;
 import DP.Sesion;
 import java.awt.BorderLayout;
+import java.awt.Container;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -16,11 +17,13 @@ import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import util.EstiloFormularioUtil;
+import util.FiltroEntradaUtil;
+import util.ManejadorErroresSQL;
 import util.TextoUtil;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -29,9 +32,8 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
-import util.ManejadorErroresSQL;
 
-public class VentanaCargos extends JFrame {
+public class VentanaCargos extends JPanel {
 
     private final Sesion sesion;
     private List<Cargo> listaCargos;
@@ -53,27 +55,24 @@ public class VentanaCargos extends JFrame {
     public VentanaCargos(Sesion sesion) {
         this.sesion = sesion;
         this.listaCargos = new ArrayList<>();
-        configurarVentana();
         inicializarComponentes();
         aplicarPermisosPorRol();
         cargarCargosDesdeBD();
-    }
-
-    private void configurarVentana() {
-        setTitle("Gestión de Cargos (Roles)");
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setSize(700, 480);
-        setLocationRelativeTo(null);
+        precargarSiguienteCodigo();
     }
 
     private void inicializarComponentes() {
-        JPanel panelPrincipal = new JPanel(new BorderLayout(10, 10));
-        panelPrincipal.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        setLayout(new BorderLayout(10, 10));
+        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
-        panelPrincipal.add(crearPanelSuperior(), BorderLayout.NORTH);
-        panelPrincipal.add(crearPanelTabla(), BorderLayout.CENTER);
+        JPanel norte = new JPanel(new BorderLayout(0, 8));
+        norte.add(EstiloFormularioUtil.crearBannerInstruccion(
+                "Instrucción: Complete los campos requeridos del formulario de la opción seleccionada. Los campos con * son obligatorios."
+        ), BorderLayout.NORTH);
+        norte.add(crearPanelSuperior(), BorderLayout.CENTER);
 
-        setContentPane(panelPrincipal);
+        add(norte, BorderLayout.NORTH);
+        add(crearPanelTabla(), BorderLayout.CENTER);
     }
 
     private JPanel crearPanelSuperior() {
@@ -82,37 +81,42 @@ public class VentanaCargos extends JFrame {
         JPanel panelFormulario = new JPanel(new GridBagLayout());
         panelFormulario.setBorder(BorderFactory.createTitledBorder("Datos del Cargo"));
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(5, 5, 5, 5);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(5, 5, 5, 8);
+        gbc.anchor = GridBagConstraints.WEST;
+        gbc.fill = GridBagConstraints.NONE;
 
         gbc.gridx = 0;
         gbc.gridy = 0;
-        gbc.weightx = 0.2;
-        panelFormulario.add(new JLabel("Código de Cargo:"), gbc);
+        gbc.weightx = 0.0;
+        panelFormulario.add(EstiloFormularioUtil.etiquetaObligatoria("Código de Cargo:"), gbc);
 
         gbc.gridx = 1;
-        gbc.weightx = 0.8;
+        gbc.weightx = 1.0;
         txtCodigo = new JTextField(15);
+        EstiloFormularioUtil.configurarCampoCodigo(txtCodigo);
         panelFormulario.add(txtCodigo, gbc);
 
         gbc.gridx = 0;
         gbc.gridy = 1;
-        gbc.weightx = 0.2;
-        panelFormulario.add(new JLabel("Descripción del Cargo:"), gbc);
+        gbc.weightx = 0.0;
+        panelFormulario.add(EstiloFormularioUtil.etiquetaObligatoria("Descripción del Cargo:"), gbc);
 
         gbc.gridx = 1;
-        gbc.weightx = 0.8;
-        txtDescripcion = new JTextField(30);
+        gbc.weightx = 1.0;
+        txtDescripcion = new JTextField(24);
+        EstiloFormularioUtil.aplicarTamanoCampo(txtDescripcion, 260);
+        FiltroEntradaUtil.aplicarSoloLetras(txtDescripcion, 50);
         panelFormulario.add(txtDescripcion, gbc);
 
         gbc.gridx = 0;
         gbc.gridy = 2;
-        gbc.weightx = 0.2;
-        panelFormulario.add(new JLabel("Estado:"), gbc);
+        gbc.weightx = 0.0;
+        panelFormulario.add(EstiloFormularioUtil.etiquetaObligatoria("Estado:"), gbc);
 
         gbc.gridx = 1;
-        gbc.weightx = 0.8;
+        gbc.weightx = 1.0;
         cmbEstado = new JComboBox<>(new String[]{"ACT", "INA"});
+        EstiloFormularioUtil.aplicarTamanoCampo(cmbEstado, 120);
         panelFormulario.add(cmbEstado, gbc);
 
         panelSuperior.add(panelFormulario, BorderLayout.CENTER);
@@ -122,7 +126,7 @@ public class VentanaCargos extends JFrame {
     }
 
     private JPanel crearPanelBotones() {
-        JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
+        JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
 
         btnNuevo = new JButton("Nuevo / Limpiar");
         btnNuevo.addActionListener(new ActionListener() {
@@ -160,7 +164,12 @@ public class VentanaCargos extends JFrame {
         btnCerrar.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                dispose();
+                Container parent = getParent();
+                if (parent != null) {
+                    parent.remove(VentanaCargos.this);
+                    parent.revalidate();
+                    parent.repaint();
+                }
             }
         });
 
@@ -180,6 +189,8 @@ public class VentanaCargos extends JFrame {
         JPanel panelFiltro = new JPanel(new BorderLayout(6, 6));
         panelFiltro.add(new JLabel("Buscar por descripción:"), BorderLayout.WEST);
         txtBuscar = new JTextField();
+        EstiloFormularioUtil.aplicarTamanoCampo(txtBuscar, 240);
+        FiltroEntradaUtil.aplicarLongitudMaxima(txtBuscar, 50, true);
         txtBuscar.addKeyListener(new KeyAdapter() {
             @Override
             public void keyReleased(KeyEvent e) {
@@ -267,10 +278,19 @@ public class VentanaCargos extends JFrame {
         txtDescripcion.setText("");
         cmbEstado.setSelectedItem("ACT");
         tablaCargos.clearSelection();
-        if (sesion == null || !sesion.esSoloConsulta()) {
-            txtCodigo.setEditable(true);
+        precargarSiguienteCodigo();
+        txtDescripcion.requestFocus();
+    }
+
+    private void precargarSiguienteCodigo() {
+        if (sesion == null || sesion.getConexionActiva() == null || sesion.esSoloConsulta()) {
+            return;
         }
-        txtCodigo.requestFocus();
+        try {
+            txtCodigo.setText(Cargo.generarSiguienteCodigoDP(sesion.getConexionActiva()));
+        } catch (SQLException ex) {
+            ManejadorErroresSQL.mostrarError(this, ex);
+        }
     }
 
     private Cargo construirCargoDesdeFormulario() {

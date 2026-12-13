@@ -4,6 +4,7 @@ import DP.EmpleadoXPago;
 import DP.Pago;
 import DP.Sesion;
 import java.awt.BorderLayout;
+import java.awt.Container;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.sql.SQLException;
@@ -14,7 +15,6 @@ import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -22,13 +22,15 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
 import javax.swing.table.DefaultTableModel;
+import util.EstiloFormularioUtil;
 import util.ManejadorErroresSQL;
 
 /** Ventana para generar y consultar roles de pago mensuales (HU-08). */
-public class VentanaRolPagos extends JFrame {
+public class VentanaRolPagos extends JPanel {
 
     private static final String[] MESES_COMBO = {
         "01 - Enero", "02 - Febrero", "03 - Marzo", "04 - Abril",
@@ -52,28 +54,24 @@ public class VentanaRolPagos extends JFrame {
 
     public VentanaRolPagos(Sesion sesion) {
         this.sesion = sesion;
-        configurarVentana();
         inicializarComponentes();
         aplicarControlAcceso();
         cargarRolesDePago(null);
     }
 
-    private void configurarVentana() {
-        setTitle("Generación y Gestión de Rol de Pagos");
-        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        setSize(1020, 680);
-        setLocationRelativeTo(null);
-    }
-
     private void inicializarComponentes() {
-        JPanel panelPrincipal = new JPanel(new BorderLayout(10, 10));
-        panelPrincipal.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        setLayout(new BorderLayout(10, 10));
+        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
-        panelPrincipal.add(crearPanelGeneracion(), BorderLayout.NORTH);
-        panelPrincipal.add(crearPanelTablas(), BorderLayout.CENTER);
-        panelPrincipal.add(crearPanelInferior(), BorderLayout.SOUTH);
+        JPanel norte = new JPanel(new BorderLayout(0, 6));
+        norte.add(EstiloFormularioUtil.crearBannerInstruccion(
+                "Instrucción: Complete los campos requeridos del formulario de la opción seleccionada. Los campos con * son obligatorios."
+        ), BorderLayout.NORTH);
+        norte.add(crearPanelGeneracion(), BorderLayout.CENTER);
 
-        setContentPane(panelPrincipal);
+        add(norte, BorderLayout.NORTH);
+        add(crearPanelTablas(), BorderLayout.CENTER);
+        add(crearPanelInferior(), BorderLayout.SOUTH);
     }
 
     private JPanel crearPanelGeneracion() {
@@ -81,10 +79,12 @@ public class VentanaRolPagos extends JFrame {
         panel.setBorder(BorderFactory.createTitledBorder("Generación de Rol Mensual (Estado ABI)"));
 
         cmbAnio = new JComboBox<>(new Integer[]{2025, 2026, 2027});
+        EstiloFormularioUtil.aplicarTamanoCampo(cmbAnio, 90);
         int anioActual = LocalDate.now().getYear();
         cmbAnio.setSelectedItem(anioActual);
 
         cmbMes = new JComboBox<>(MESES_COMBO);
+        EstiloFormularioUtil.aplicarTamanoCampo(cmbMes, 150);
         int mesActual = LocalDate.now().getMonthValue();
         if (mesActual >= 1 && mesActual <= 12) {
             cmbMes.setSelectedIndex(mesActual - 1);
@@ -152,7 +152,7 @@ public class VentanaRolPagos extends JFrame {
         btnRefrescar.addActionListener(e -> cargarRolesDePago(obtenerIdPagoSeleccionado()));
 
         btnCerrar = new JButton("Cerrar");
-        btnCerrar.addActionListener(e -> dispose());
+        btnCerrar.addActionListener(e -> cerrarVista());
 
         panel.add(btnGestionarAjustes);
         panel.add(btnRefrescar);
@@ -183,7 +183,7 @@ public class VentanaRolPagos extends JFrame {
                     "Acceso Denegado",
                     JOptionPane.WARNING_MESSAGE
             );
-            dispose();
+            cerrarVista();
             return;
         }
         if (!sesion.puedeGenerarRolPagos()) {
@@ -351,8 +351,22 @@ public class VentanaRolPagos extends JFrame {
         }
         Pago pagoSeleccionado = pagosActuales.get(filaPago);
         EmpleadoXPago empleadoSeleccionado = detallesActuales.get(filaDetalle);
-        new DialogoAjustesRol(this, sesion, pagoSeleccionado, empleadoSeleccionado).setVisible(true);
+        new DialogoAjustesRol(
+                SwingUtilities.getWindowAncestor(this),
+                sesion,
+                pagoSeleccionado,
+                empleadoSeleccionado
+        ).setVisible(true);
         cargarRolesDePago(pagoSeleccionado.getIdPago());
+    }
+
+    private void cerrarVista() {
+        Container parent = getParent();
+        if (parent != null) {
+            parent.remove(this);
+            parent.revalidate();
+            parent.repaint();
+        }
     }
 
     private String obtenerIdPagoSeleccionado() {

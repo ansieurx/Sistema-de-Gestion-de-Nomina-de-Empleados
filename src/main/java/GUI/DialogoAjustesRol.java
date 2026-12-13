@@ -11,8 +11,11 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Frame;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.Window;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
@@ -30,6 +33,8 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
+import util.EstiloFormularioUtil;
+import util.FiltroEntradaUtil;
 import util.ManejadorErroresSQL;
 
 /** Subdiálogo modal para gestionar bonificaciones y descuentos de un colaborador en un rol (HU-09). */
@@ -49,8 +54,8 @@ public class DialogoAjustesRol extends JDialog {
     private PanelTabAjuste tabBonificaciones;
     private PanelTabAjuste tabDescuentos;
 
-    public DialogoAjustesRol(Frame owner, Sesion sesion, Pago pagoSeleccionado, EmpleadoXPago detalleEmpleado) {
-        super(owner, "Bonificaciones y Descuentos del Colaborador", true);
+    public DialogoAjustesRol(Window owner, Sesion sesion, Pago pagoSeleccionado, EmpleadoXPago detalleEmpleado) {
+        super(owner, "Bonificaciones y Descuentos del Colaborador", ModalityType.APPLICATION_MODAL);
         this.sesion = sesion;
         this.pagoSeleccionado = pagoSeleccionado;
         this.detalleEmpleado = detalleEmpleado;
@@ -179,16 +184,24 @@ public class DialogoAjustesRol extends JDialog {
         }
 
         private void construir() {
-            JPanel form = new JPanel(new GridLayout(3, 2, 8, 6));
+            EstiloFormularioUtil.aplicarTamanoCampo(cmbConcepto, 250);
+            EstiloFormularioUtil.aplicarTamanoCampo(txtValor, 160);
+            EstiloFormularioUtil.aplicarTamanoCampo(txtObservacion, 250);
+            FiltroEntradaUtil.aplicarDecimal(txtValor, 8, 2);
+            FiltroEntradaUtil.aplicarLongitudMaxima(txtObservacion, 150, true);
+
+            JPanel form = new JPanel(new GridBagLayout());
             cmbConcepto.setEditable(false);
             cmbConcepto.addActionListener(e -> precargarValorConcepto());
 
-            form.add(new JLabel(esBonificacion ? "Bonificación activa:" : "Descuento activo:"));
-            form.add(cmbConcepto);
-            form.add(new JLabel("Valor ($):"));
-            form.add(txtValor);
-            form.add(new JLabel("Observación:"));
-            form.add(txtObservacion);
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.insets = new Insets(4, 6, 4, 10);
+            gbc.anchor = GridBagConstraints.WEST;
+
+            agregarFila(form, gbc, 0, EstiloFormularioUtil.etiquetaObligatoria(
+                    esBonificacion ? "Bonificación activa:" : "Descuento activo:"), cmbConcepto);
+            agregarFila(form, gbc, 1, EstiloFormularioUtil.etiquetaObligatoria("Valor ($):"), txtValor);
+            agregarFila(form, gbc, 2, EstiloFormularioUtil.etiquetaOpcional("Observación:"), txtObservacion);
 
             JPanel botones = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
             btnAgregar.addActionListener(e -> agregarAjuste());
@@ -203,6 +216,16 @@ public class DialogoAjustesRol extends JDialog {
             tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             add(superior, BorderLayout.NORTH);
             add(new JScrollPane(tabla), BorderLayout.CENTER);
+        }
+
+        private void agregarFila(JPanel p, GridBagConstraints gbc, int fila, JLabel etiqueta, java.awt.Component campo) {
+            gbc.gridy = fila;
+            gbc.gridx = 0;
+            gbc.weightx = 0.0;
+            p.add(etiqueta, gbc);
+            gbc.gridx = 1;
+            gbc.weightx = 1.0;
+            p.add(campo, gbc);
         }
 
         private void aplicarBloqueo() {

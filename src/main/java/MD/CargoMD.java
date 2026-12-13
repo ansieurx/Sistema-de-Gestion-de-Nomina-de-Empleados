@@ -66,4 +66,24 @@ public class CargoMD {
         }
         return lista;
     }
+
+    public static String generarSiguienteCodigo(Connection conexion) throws SQLException {
+        int max = 0;
+        try (PreparedStatement sentencia = conexion.prepareStatement("SELECT IDROL FROM ROLES");
+             ResultSet resultado = sentencia.executeQuery()) {
+            while (resultado.next()) {
+                String codigo = resultado.getString(1);
+                if (codigo != null) {
+                    String limpio = codigo.trim().toUpperCase();
+                    if (limpio.matches("ROL-\\d+")) {
+                        int numero = Integer.parseInt(limpio.substring(4));
+                        if (numero > max) {
+                            max = numero;
+                        }
+                    }
+                }
+            }
+        }
+        return String.format("ROL-%03d", max + 1);
+    }
 }

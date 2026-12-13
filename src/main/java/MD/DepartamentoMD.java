@@ -23,8 +23,8 @@ public class DepartamentoMD {
         try (PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setString(1, departamento.getIdDepartamentos());
             sentencia.setString(2, departamento.getDepNombre());
-            sentencia.setString(3, departamento.getDepCentroCostos());
-            asignarResponsable(sentencia, 4, departamento.getIdEmpleadoResponsable());
+            asignarTextoOpcional(sentencia, 3, departamento.getDepCentroCostos());
+            asignarTextoOpcional(sentencia, 4, departamento.getIdEmpleadoResponsable());
             sentencia.setString(5, departamento.getDepTelefono());
             sentencia.setString(6, departamento.getDepMail());
             sentencia.setString(7, departamento.getDepEstado());
@@ -40,8 +40,8 @@ public class DepartamentoMD {
 
         try (PreparedStatement sentencia = conexion.prepareStatement(sql)) {
             sentencia.setString(1, departamento.getDepNombre());
-            sentencia.setString(2, departamento.getDepCentroCostos());
-            asignarResponsable(sentencia, 3, departamento.getIdEmpleadoResponsable());
+            asignarTextoOpcional(sentencia, 2, departamento.getDepCentroCostos());
+            asignarTextoOpcional(sentencia, 3, departamento.getIdEmpleadoResponsable());
             sentencia.setString(4, departamento.getDepTelefono());
             sentencia.setString(5, departamento.getDepMail());
             sentencia.setString(6, departamento.getDepEstado());
@@ -85,6 +85,26 @@ public class DepartamentoMD {
         return lista;
     }
 
+    public static String generarSiguienteCodigo(Connection conexion) throws SQLException {
+        int max = 0;
+        try (PreparedStatement sentencia = conexion.prepareStatement("SELECT IDDEPARTAMENTOS FROM DEPARTAMENTOS");
+             ResultSet resultado = sentencia.executeQuery()) {
+            while (resultado.next()) {
+                String codigo = resultado.getString(1);
+                if (codigo != null) {
+                    String limpio = codigo.trim().toUpperCase();
+                    if (limpio.matches("DEP-\\d+")) {
+                        int numero = Integer.parseInt(limpio.substring(4));
+                        if (numero > max) {
+                            max = numero;
+                        }
+                    }
+                }
+            }
+        }
+        return String.format("DEP-%03d", max + 1);
+    }
+
     private static void validarEmpleadoUnicoDepartamento(Connection conexion, Departamento departamento)
             throws SQLException {
         String idResponsable = departamento.getIdEmpleadoResponsable();
@@ -110,12 +130,12 @@ public class DepartamentoMD {
         }
     }
 
-    private static void asignarResponsable(PreparedStatement sentencia, int indice, String idResponsable)
+    private static void asignarTextoOpcional(PreparedStatement sentencia, int indice, String valor)
             throws SQLException {
-        if (idResponsable == null || idResponsable.trim().isEmpty()) {
+        if (valor == null || valor.trim().isEmpty()) {
             sentencia.setNull(indice, Types.VARCHAR);
         } else {
-            sentencia.setString(indice, idResponsable.trim());
+            sentencia.setString(indice, valor.trim());
         }
     }
 }

@@ -27,6 +27,9 @@ public class Descuento {
 
     public boolean registrarDP(Connection conn) throws SQLException {
         this.desEstado = "ACT";
+        if (esVacio(this.idDescuento)) {
+            setIdDescuento(DescuentoMD.generarSiguienteCodigo(conn));
+        }
         validarDatos();
         if (DescuentoMD.existeCodigo(conn, this.idDescuento)) {
             throw new IllegalArgumentException("El código de descuento ya existe en el catálogo.");
@@ -51,6 +54,10 @@ public class Descuento {
 
     public static List<Descuento> consultarActivosDP(Connection conn) throws SQLException {
         return DescuentoMD.consultarActivos(conn);
+    }
+
+    public static String generarSiguienteCodigoDP(Connection conn) throws SQLException {
+        return DescuentoMD.generarSiguienteCodigo(conn);
     }
 
     public void validarDatos() {

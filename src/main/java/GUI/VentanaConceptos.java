@@ -4,14 +4,16 @@ import DP.Bonificacion;
 import DP.Descuento;
 import DP.Sesion;
 import java.awt.BorderLayout;
+import java.awt.Container;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -21,27 +23,29 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
+import util.EstiloFormularioUtil;
+import util.FiltroEntradaUtil;
 import util.ManejadorErroresSQL;
 
 /** Catálogo de conceptos de nómina: ingresos/bonificaciones y descuentos (HU-07). */
-public class VentanaConceptos extends JFrame {
+public class VentanaConceptos extends JPanel {
 
     private final Sesion sesion;
 
     public VentanaConceptos(Sesion sesion) {
         this.sesion = sesion;
-        setTitle("Catálogo de Conceptos de Nómina");
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(820, 560);
-        setLocationRelativeTo(null);
         inicializarComponentes();
     }
 
     private void inicializarComponentes() {
+        setLayout(new BorderLayout(0, 8));
+        add(EstiloFormularioUtil.crearBannerInstruccion(
+                "Instrucción: Complete los campos requeridos del formulario de la opción seleccionada. Los campos con * son obligatorios."
+        ), BorderLayout.NORTH);
         JTabbedPane pestanas = new JTabbedPane();
         pestanas.addTab("Ingresos / Bonificaciones", new PanelCatalogoConcepto(true));
         pestanas.addTab("Descuentos", new PanelCatalogoConcepto(false));
-        setContentPane(pestanas);
+        add(pestanas, BorderLayout.CENTER);
     }
 
     private class PanelCatalogoConcepto extends JPanel {
@@ -75,31 +79,46 @@ public class VentanaConceptos extends JFrame {
             construirInterfaz();
             aplicarPermisos();
             cargarDatos();
+            precargarSiguienteCodigo();
         }
 
         private void construirInterfaz() {
-            JPanel formulario = new JPanel(new GridLayout(4, 2, 8, 8));
+            EstiloFormularioUtil.configurarCampoCodigo(txtCodigo);
+            EstiloFormularioUtil.aplicarTamanoCampo(txtDescripcion, 260);
+            EstiloFormularioUtil.aplicarTamanoCampo(txtValor, 160);
+            EstiloFormularioUtil.aplicarTamanoCampo(txtEstado, 120);
+            FiltroEntradaUtil.aplicarSoloLetras(txtDescripcion, 60);
+            FiltroEntradaUtil.aplicarDecimal(txtValor, 8, 2);
+
+            JPanel formulario = new JPanel(new GridBagLayout());
             formulario.setBorder(BorderFactory.createTitledBorder(
                     esIngreso ? "Datos del Concepto de Ingreso" : "Datos del Concepto de Descuento"
             ));
             txtEstado.setEditable(false);
             txtEstado.setEnabled(false);
 
-            formulario.add(new JLabel("Código (máx. 7 caracteres):"));
-            formulario.add(txtCodigo);
-            formulario.add(new JLabel("Descripción:"));
-            formulario.add(txtDescripcion);
-            formulario.add(new JLabel("Valor por defecto (>= 0):"));
-            formulario.add(txtValor);
-            formulario.add(new JLabel("Estado:"));
-            formulario.add(txtEstado);
+            GridBagConstraints gbc = new GridBagConstraints();
+            gbc.insets = new Insets(4, 6, 4, 10);
+            gbc.anchor = GridBagConstraints.WEST;
+
+            agregarFila(formulario, gbc, 0, EstiloFormularioUtil.etiquetaObligatoria("Código (automático):"), txtCodigo);
+            agregarFila(formulario, gbc, 1, EstiloFormularioUtil.etiquetaObligatoria("Descripción:"), txtDescripcion);
+            agregarFila(formulario, gbc, 2, EstiloFormularioUtil.etiquetaObligatoria("Valor por defecto (>= 0):"), txtValor);
+            agregarFila(formulario, gbc, 3, EstiloFormularioUtil.etiquetaObligatoria("Estado:"), txtEstado);
 
             JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 6));
             btnNuevo.addActionListener(e -> limpiar());
             btnGuardar.addActionListener(e -> guardar());
             btnActualizar.addActionListener(e -> actualizar());
             btnCambiarEstado.addActionListener(e -> cambiarEstado());
-            btnCerrar.addActionListener(e -> dispose());
+            btnCerrar.addActionListener(e -> {
+                Container parent = VentanaConceptos.this.getParent();
+                if (parent != null) {
+                    parent.remove(VentanaConceptos.this);
+                    parent.revalidate();
+                    parent.repaint();
+                }
+            });
 
             panelBotones.add(btnNuevo);
             panelBotones.add(btnGuardar);
@@ -122,10 +141,18 @@ public class VentanaConceptos extends JFrame {
             add(new JScrollPane(tabla), BorderLayout.CENTER);
         }
 
+        private void agregarFila(JPanel p, GridBagConstraints gbc, int fila, JLabel etiqueta, java.awt.Component campo) {
+            gbc.gridy = fila;
+            gbc.gridx = 0;
+            gbc.weightx = 0.0;
+            p.add(etiqueta, gbc);
+            gbc.gridx = 1;
+            gbc.weightx = 1.0;
+            p.add(campo, gbc);
+        }
+
         private void aplicarPermisos() {
             boolean editable = sesion != null && sesion.puedeAdministrarConceptos();
-            txtCodigo.setEnabled(editable);
-            txtCodigo.setEditable(editable);
             txtDescripcion.setEnabled(editable);
             txtDescripcion.setEditable(editable);
             txtValor.setEnabled(editable);
@@ -275,8 +302,21 @@ public class VentanaConceptos extends JFrame {
             txtDescripcion.setText("");
             txtValor.setText("");
             txtEstado.setText("ACT");
-            boolean editable = sesion != null && sesion.puedeAdministrarConceptos();
-            txtCodigo.setEditable(editable);
+            precargarSiguienteCodigo();
+        }
+
+        private void precargarSiguienteCodigo() {
+            if (sesion == null || sesion.getConexionActiva() == null || !sesion.puedeAdministrarConceptos()) {
+                return;
+            }
+            try {
+                String codigo = esIngreso
+                        ? Bonificacion.generarSiguienteCodigoDP(sesion.getConexionActiva())
+                        : Descuento.generarSiguienteCodigoDP(sesion.getConexionActiva());
+                txtCodigo.setText(codigo);
+            } catch (SQLException ex) {
+                ManejadorErroresSQL.mostrarError(VentanaConceptos.this, ex);
+            }
         }
 
         private double parsearValor() {

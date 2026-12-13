@@ -23,6 +23,9 @@ public class Cargo {
     }
 
     public boolean registrarDP(Connection conexion) throws SQLException {
+        if (esVacio(this.idRol)) {
+            setIdRol(CargoMD.generarSiguienteCodigo(conexion));
+        }
         validarDatos();
         return CargoMD.insertar(conexion, this);
     }
@@ -51,6 +54,10 @@ public class Cargo {
 
     public static List<Cargo> consultarTodosDP(Connection conexion) throws SQLException {
         return CargoMD.consultarTodos(conexion);
+    }
+
+    public static String generarSiguienteCodigoDP(Connection conexion) throws SQLException {
+        return CargoMD.generarSiguienteCodigo(conexion);
     }
 
     public void validarDatos() {

@@ -79,6 +79,26 @@ public class BonificacionMD {
         return ejecutarConsulta(conn, sql);
     }
 
+    public static String generarSiguienteCodigo(Connection conn) throws SQLException {
+        int max = 0;
+        try (PreparedStatement ps = conn.prepareStatement("SELECT IDBONIFICACION FROM BONIFICACIONES");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String codigo = rs.getString(1);
+                if (codigo != null) {
+                    String limpio = codigo.trim().toUpperCase();
+                    if (limpio.matches("BON-\\d+")) {
+                        int numero = Integer.parseInt(limpio.substring(4));
+                        if (numero > max) {
+                            max = numero;
+                        }
+                    }
+                }
+            }
+        }
+        return String.format("BON-%03d", max + 1);
+    }
+
     private static List<Bonificacion> ejecutarConsulta(Connection conn, String sql) throws SQLException {
         List<Bonificacion> lista = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql);

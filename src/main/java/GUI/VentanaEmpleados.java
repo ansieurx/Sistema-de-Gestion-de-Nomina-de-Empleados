@@ -5,13 +5,13 @@ import DP.Departamento;
 import DP.Empleado;
 import DP.Sesion;
 import java.awt.BorderLayout;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JButton;
-import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -21,10 +21,12 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
+import util.EstiloFormularioUtil;
+import util.FiltroEntradaUtil;
 import util.ManejadorErroresSQL;
 
 /** Pantalla de administración de empleados organizada en tres paneles. */
-public class VentanaEmpleados extends JFrame {
+public class VentanaEmpleados extends JPanel {
     private final Sesion sesion;
     private final List<Empleado> empleados = new ArrayList<>();
     private final PanelDatosPersonales personales = new PanelDatosPersonales();
@@ -41,8 +43,8 @@ public class VentanaEmpleados extends JFrame {
     private final JButton btnReintegrar = new JButton("Reintegrar");
 
     public VentanaEmpleados(Sesion sesion) {
-        this.sesion = sesion; setTitle("Gestión de Empleados"); setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(920, 700); setLocationRelativeTo(null); construirInterfaz(); cargarCatalogos(); aplicarPermisos(); cargarDatos();
+        this.sesion = sesion;
+        construirInterfaz(); cargarCatalogos(); aplicarPermisos(); cargarDatos(); precargarSiguienteCodigo();
     }
     private void construirInterfaz() {
         JTabbedPane tabs = new JTabbedPane(); tabs.addTab("Datos personales", new JScrollPane(personales));
@@ -51,10 +53,15 @@ public class VentanaEmpleados extends JFrame {
         tabla.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) cargarSeleccion(); });
         JPanel botones = new JPanel(new FlowLayout()); JButton nuevo = new JButton("Nuevo / Limpiar"), cerrar = new JButton("Cerrar");
         nuevo.addActionListener(e -> limpiar()); guardar.addActionListener(e -> guardar()); actualizar.addActionListener(e -> actualizar());
-        btnInactivar.addActionListener(e -> inactivar()); btnReintegrar.addActionListener(e -> reintegrar()); cerrar.addActionListener(e -> dispose());
+        btnInactivar.addActionListener(e -> inactivar()); btnReintegrar.addActionListener(e -> reintegrar()); cerrar.addActionListener(e -> {
+            Container parent = getParent();
+            if (parent != null) { parent.remove(this); parent.revalidate(); parent.repaint(); }
+        });
         botones.add(nuevo); botones.add(guardar); botones.add(actualizar); botones.add(btnInactivar); botones.add(btnReintegrar); botones.add(cerrar);
         JPanel datos = new JPanel(new BorderLayout()); datos.add(tabs, BorderLayout.CENTER); datos.add(botones, BorderLayout.SOUTH);
         JPanel barraBusqueda = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        EstiloFormularioUtil.aplicarTamanoCampo(txtBuscar, 220);
+        FiltroEntradaUtil.aplicarLongitudMaxima(txtBuscar, 50, true);
         barraBusqueda.add(new JLabel("Buscar (apellido o código):")); barraBusqueda.add(txtBuscar);
         barraBusqueda.add(btnBuscar); barraBusqueda.add(btnMostrarTodos);
         txtBuscar.addActionListener(e -> buscar());
@@ -63,7 +70,10 @@ public class VentanaEmpleados extends JFrame {
         JScrollPane lista = new JScrollPane(tabla); lista.setPreferredSize(new Dimension(880, 170));
         JPanel panelTabla = new JPanel(new BorderLayout(4, 4));
         panelTabla.add(barraBusqueda, BorderLayout.NORTH); panelTabla.add(lista, BorderLayout.CENTER);
-        setLayout(new BorderLayout(8, 8)); add(datos, BorderLayout.CENTER); add(panelTabla, BorderLayout.SOUTH);
+        JLabel banner = EstiloFormularioUtil.crearBannerInstruccion(
+                "Instrucción: Complete las tres secciones del colaborador (Datos Personales, Datos Laborales y Datos Financieros) antes de guardar. Los campos con * son obligatorios."
+        );
+        setLayout(new BorderLayout(8, 8)); add(banner, BorderLayout.NORTH); add(datos, BorderLayout.CENTER); add(panelTabla, BorderLayout.SOUTH);
     }
     private void aplicarPermisos() {
         boolean editar = sesion != null && !sesion.esSoloConsulta();
@@ -172,7 +182,14 @@ public class VentanaEmpleados extends JFrame {
         personales.cargar(e); laborales.cargar(e); financieros.cargar(e);
         actualizarBotonesEstado(e);
     }
-    private void limpiar() { tabla.clearSelection(); personales.limpiar(); laborales.limpiar(); financieros.limpiar(); aplicarPermisos(); }
+    private void limpiar() {
+        tabla.clearSelection(); personales.limpiar(); laborales.limpiar(); financieros.limpiar(); aplicarPermisos(); precargarSiguienteCodigo();
+    }
+    private void precargarSiguienteCodigo() {
+        if (sesion == null || sesion.getConexionActiva() == null || sesion.esSoloConsulta()) return;
+        try { personales.setCodigoSugerido(Empleado.generarSiguienteCodigoDP(sesion.getConexionActiva())); }
+        catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
+    }
     private void aviso(String mensaje) { JOptionPane.showMessageDialog(this, mensaje, "Empleados", JOptionPane.INFORMATION_MESSAGE); }
     private void validacion(Exception ex) { JOptionPane.showMessageDialog(this, ex.getMessage(), "Validación", JOptionPane.WARNING_MESSAGE); }
 }

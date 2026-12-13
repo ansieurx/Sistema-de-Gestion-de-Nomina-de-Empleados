@@ -4,8 +4,11 @@ import DP.Departamento;
 import DP.Empleado;
 import DP.Sesion;
 import java.awt.BorderLayout;
+import java.awt.Container;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.sql.SQLException;
@@ -14,7 +17,6 @@ import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -23,10 +25,12 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
+import util.EstiloFormularioUtil;
+import util.FiltroEntradaUtil;
 import util.ManejadorErroresSQL;
 
 /** CRUD de departamentos con asignación opcional de responsable. */
-public class VentanaDepartamentos extends JFrame {
+public class VentanaDepartamentos extends JPanel {
     private final Sesion sesion;
     private final List<Departamento> departamentos = new ArrayList<>();
     private final JTextField id = new JTextField(14), nombre = new JTextField(20), centro = new JTextField(16);
@@ -40,29 +44,59 @@ public class VentanaDepartamentos extends JFrame {
     private final JButton guardar = new JButton("Guardar"), actualizar = new JButton("Actualizar"), eliminar = new JButton("Eliminar");
 
     public VentanaDepartamentos(Sesion sesion) {
-        this.sesion = sesion; setTitle("Gestión de Departamentos"); setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(900, 580); setLocationRelativeTo(null); construirInterfaz(); aplicarPermisos(); cargarCatalogos(); cargarDatos();
+        this.sesion = sesion;
+        construirInterfaz(); aplicarPermisos(); cargarCatalogos(); cargarDatos(); precargarSiguienteCodigo();
     }
     private void construirInterfaz() {
         JPanel principal = new JPanel(new BorderLayout(8, 8)); principal.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        JPanel formulario = new JPanel(new GridLayout(0, 4, 6, 6)); formulario.setBorder(BorderFactory.createTitledBorder("Datos del departamento"));
-        agregar(formulario, "Código", id); agregar(formulario, "Nombre", nombre); agregar(formulario, "Centro de costo", centro);
-        agregar(formulario, "Teléfono (10 dígitos)", telefono); agregar(formulario, "Correo", correo);
-        agregar(formulario, "Responsable", responsable); agregar(formulario, "Estado", estado);
+        configurarCampos();
+        JPanel formulario = new JPanel(new GridBagLayout()); formulario.setBorder(BorderFactory.createTitledBorder("Datos del departamento"));
+        GridBagConstraints gbc = new GridBagConstraints(); gbc.insets = new Insets(4, 6, 4, 10); gbc.anchor = GridBagConstraints.WEST;
+        agregarPar(formulario, gbc, 0, 0, EstiloFormularioUtil.etiquetaObligatoria("Código"), id);
+        agregarPar(formulario, gbc, 0, 2, EstiloFormularioUtil.etiquetaObligatoria("Nombre"), nombre);
+        agregarPar(formulario, gbc, 1, 0, EstiloFormularioUtil.etiquetaOpcional("Centro de costo"), centro);
+        agregarPar(formulario, gbc, 1, 2, EstiloFormularioUtil.etiquetaObligatoria("Teléfono (10 dígitos)"), telefono);
+        agregarPar(formulario, gbc, 2, 0, EstiloFormularioUtil.etiquetaObligatoria("Correo"), correo);
+        agregarPar(formulario, gbc, 2, 2, EstiloFormularioUtil.etiquetaOpcional("Responsable"), responsable);
+        agregarPar(formulario, gbc, 3, 0, EstiloFormularioUtil.etiquetaObligatoria("Estado"), estado);
         JPanel botones = new JPanel(new FlowLayout()); JButton nuevo = new JButton("Nuevo / Limpiar"); JButton cerrar = new JButton("Cerrar");
         nuevo.addActionListener(e -> limpiar()); guardar.addActionListener(e -> guardar()); actualizar.addActionListener(e -> actualizar());
-        eliminar.addActionListener(e -> eliminar()); cerrar.addActionListener(e -> dispose());
+        eliminar.addActionListener(e -> eliminar()); cerrar.addActionListener(e -> {
+            Container parent = getParent();
+            if (parent != null) { parent.remove(this); parent.revalidate(); parent.repaint(); }
+        });
         botones.add(nuevo); botones.add(guardar); botones.add(actualizar); botones.add(eliminar); botones.add(cerrar);
-        JPanel superior = new JPanel(new BorderLayout()); superior.add(formulario, BorderLayout.CENTER); superior.add(botones, BorderLayout.SOUTH);
+        JPanel superior = new JPanel(new BorderLayout(0, 6));
+        superior.add(EstiloFormularioUtil.crearBannerInstruccion(
+                "Instrucción: Complete los campos requeridos del formulario de la opción seleccionada. Los campos con * son obligatorios."
+        ), BorderLayout.NORTH);
+        superior.add(formulario, BorderLayout.CENTER); superior.add(botones, BorderLayout.SOUTH);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); tabla.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) { cargarSeleccion(); }
         });
-        principal.add(superior, BorderLayout.NORTH); principal.add(new JScrollPane(tabla), BorderLayout.CENTER); setContentPane(principal);
+        principal.add(superior, BorderLayout.NORTH); principal.add(new JScrollPane(tabla), BorderLayout.CENTER);
+        setLayout(new BorderLayout()); add(principal, BorderLayout.CENTER);
     }
-    private void agregar(JPanel p, String etiqueta, java.awt.Component componente) { p.add(new JLabel(etiqueta)); p.add(componente); }
+    private void configurarCampos() {
+        EstiloFormularioUtil.configurarCampoCodigo(id);
+        EstiloFormularioUtil.aplicarTamanoCampo(nombre, 200);
+        EstiloFormularioUtil.aplicarTamanoCampo(centro, 200);
+        EstiloFormularioUtil.aplicarTamanoCampo(telefono, 180);
+        EstiloFormularioUtil.aplicarTamanoCampo(correo, 220);
+        EstiloFormularioUtil.aplicarTamanoCampo(responsable, 220);
+        EstiloFormularioUtil.aplicarTamanoCampo(estado, 120);
+        FiltroEntradaUtil.aplicarSoloLetras(nombre, 50);
+        FiltroEntradaUtil.aplicarLongitudMaxima(centro, 50, true);
+        FiltroEntradaUtil.aplicarSoloDigitos(telefono, 10);
+        FiltroEntradaUtil.aplicarLongitudMaxima(correo, 50, false);
+    }
+    private void agregarPar(JPanel p, GridBagConstraints gbc, int fila, int col, JLabel etiqueta, java.awt.Component componente) {
+        gbc.gridy = fila; gbc.gridx = col; gbc.weightx = 0.0; p.add(etiqueta, gbc);
+        gbc.gridx = col + 1; gbc.weightx = 0.5; p.add(componente, gbc);
+    }
     private void aplicarPermisos() {
         boolean consulta = sesion == null || sesion.esSoloConsulta();
-        for (JTextField f : new JTextField[]{id, nombre, centro, telefono, correo}) f.setEditable(!consulta);
+        for (JTextField f : new JTextField[]{nombre, centro, telefono, correo}) f.setEditable(!consulta);
         estado.setEnabled(!consulta); responsable.setEnabled(!consulta); guardar.setEnabled(!consulta); actualizar.setEnabled(!consulta); eliminar.setEnabled(!consulta);
     }
     private void cargarCatalogos() {
@@ -133,8 +167,13 @@ public class VentanaDepartamentos extends JFrame {
         id.setText(""); nombre.setText(""); centro.setText(""); telefono.setText(""); correo.setText(""); estado.setSelectedItem("ACT");
         tabla.clearSelection(); seleccionarResponsable(null);
         boolean editable = sesion == null || !sesion.esSoloConsulta();
-        id.setEditable(editable);
         responsable.setEnabled(editable);
+        precargarSiguienteCodigo();
+    }
+    private void precargarSiguienteCodigo() {
+        if (sesion == null || sesion.getConexionActiva() == null || (sesion != null && sesion.esSoloConsulta())) return;
+        try { id.setText(Departamento.generarSiguienteCodigoDP(sesion.getConexionActiva())); }
+        catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
     }
     private void aviso(String mensaje) { JOptionPane.showMessageDialog(this, mensaje, "Departamentos", JOptionPane.INFORMATION_MESSAGE); }
     private void validacion(Exception ex) { JOptionPane.showMessageDialog(this, ex.getMessage(), "Validación", JOptionPane.WARNING_MESSAGE); }

@@ -33,6 +33,9 @@ public class Departamento {
     }
 
     public boolean registrarDP(Connection conexion) throws SQLException {
+        if (esVacio(this.idDepartamentos)) {
+            setIdDepartamentos(DepartamentoMD.generarSiguienteCodigo(conexion));
+        }
         validarDatos();
         return DepartamentoMD.insertar(conexion, this);
     }
@@ -51,6 +54,10 @@ public class Departamento {
 
     public static List<Departamento> consultarTodosDP(Connection conexion) throws SQLException {
         return DepartamentoMD.consultarTodos(conexion);
+    }
+
+    public static String generarSiguienteCodigoDP(Connection conexion) throws SQLException {
+        return DepartamentoMD.generarSiguienteCodigo(conexion);
     }
 
     public void validarDatos() {
@@ -95,15 +102,15 @@ public class Departamento {
     }
 
     public void setDepCentroCostos(String depCentroCostos) {
-        this.depCentroCostos = depCentroCostos != null ? depCentroCostos.trim() : null;
+        this.depCentroCostos = normalizarOpcional(depCentroCostos);
     }
 
     public String getIdEmpleadoResponsable() {
-        return limpiarTexto(idEmpleadoResponsable);
+        return normalizarOpcional(idEmpleadoResponsable);
     }
 
     public void setIdEmpleadoResponsable(String idEmpleadoResponsable) {
-        this.idEmpleadoResponsable = limpiarTexto(idEmpleadoResponsable);
+        this.idEmpleadoResponsable = normalizarOpcional(idEmpleadoResponsable);
     }
 
     public String getNombreResponsable() {
@@ -165,6 +172,14 @@ public class Departamento {
 
     private String limpiarTexto(String valor) {
         return valor != null ? valor.trim() : null;
+    }
+
+    private String normalizarOpcional(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        String limpio = valor.trim();
+        return limpio.isEmpty() ? null : limpio;
     }
 
     private boolean esVacio(String valor) {

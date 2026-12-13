@@ -6,6 +6,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import util.TextoUtil;
@@ -176,15 +177,23 @@ public final class EmpleadoMD {
         if (!edicion) ps.setString(i++, e.getIdEmpleado());
         ps.setString(i++, e.getIdRol()); ps.setString(i++, e.getIdDepartamentos());
         ps.setString(i++, e.getEmpCedula()); ps.setString(i++, e.getEmpNombre1());
-        ps.setString(i++, e.getEmpNombre2()); ps.setString(i++, e.getEmpApellido1());
-        ps.setString(i++, e.getEmpApellido2()); ps.setString(i++, e.getEmpSexo());
+        asignarOpcional(ps, i++, e.getEmpNombre2()); ps.setString(i++, e.getEmpApellido1());
+        asignarOpcional(ps, i++, e.getEmpApellido2()); ps.setString(i++, e.getEmpSexo());
         ps.setDate(i++, Date.valueOf(e.getEmpFechaNacimiento())); ps.setString(i++, e.getEmpTipoSangre());
         ps.setString(i++, e.getEmpTipoContrato()); ps.setString(i++, e.getEmpMail());
         ps.setString(i++, e.getEmpCiudad()); ps.setString(i++, e.getEmpDireccion());
-        ps.setString(i++, e.getEmpTelefono()); ps.setString(i++, e.getEmpCelular());
+        asignarOpcional(ps, i++, e.getEmpTelefono()); ps.setString(i++, e.getEmpCelular());
         ps.setDouble(i++, e.getEmpSueldoBase()); ps.setString(i++, e.getEmpBanco());
         ps.setString(i++, e.getEmpCuenta()); ps.setDate(i++, Date.valueOf(e.getEmpFechaIngreso()));
         if (!edicion) ps.setString(i, e.getEmpEstado());
+    }
+
+    private static void asignarOpcional(PreparedStatement ps, int indice, String valor) throws SQLException {
+        if (valor == null || valor.trim().isEmpty()) {
+            ps.setNull(indice, Types.VARCHAR);
+        } else {
+            ps.setString(indice, valor.trim());
+        }
     }
 
     private static Empleado mapear(ResultSet rs) throws SQLException {

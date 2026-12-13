@@ -222,6 +222,10 @@ public class Empleado {
         return EmpleadoMD.consultarTodos(conexion);
     }
 
+    public static String generarSiguienteCodigoDP(Connection conexion) throws SQLException {
+        return EmpleadoMD.generarSiguienteCodigo(conexion);
+    }
+
     public String getIdEmpleado() {
         return limpiarTexto(idEmpleado);
     }
@@ -267,7 +271,7 @@ public class Empleado {
     }
 
     public void setEmpNombre2(String empNombre2) {
-        this.empNombre2 = limpiarTexto(empNombre2);
+        this.empNombre2 = normalizarOpcional(empNombre2);
     }
 
     public String getEmpApellido1() {
@@ -283,7 +287,7 @@ public class Empleado {
     }
 
     public void setEmpApellido2(String empApellido2) {
-        this.empApellido2 = limpiarTexto(empApellido2);
+        this.empApellido2 = normalizarOpcional(empApellido2);
     }
 
     public String getEmpSexo() {
@@ -343,11 +347,11 @@ public class Empleado {
     }
 
     public String getEmpTelefono() {
-        return limpiarTexto(empTelefono);
+        return normalizarOpcional(empTelefono);
     }
 
     public void setEmpTelefono(String empTelefono) {
-        this.empTelefono = limpiarTexto(empTelefono);
+        this.empTelefono = normalizarOpcional(empTelefono);
     }
 
     public String getEmpCelular() {
@@ -439,6 +443,14 @@ public class Empleado {
 
     private String limpiarTexto(String valor) {
         return valor != null ? valor.trim() : null;
+    }
+
+    private String normalizarOpcional(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        String limpio = valor.trim();
+        return limpio.isEmpty() ? null : limpio;
     }
 
     private boolean esVacio(String valor) {

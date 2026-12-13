@@ -27,6 +27,9 @@ public class Bonificacion {
 
     public boolean registrarDP(Connection conn) throws SQLException {
         this.bonEstado = "ACT";
+        if (esVacio(this.idBonificacion)) {
+            setIdBonificacion(BonificacionMD.generarSiguienteCodigo(conn));
+        }
         validarDatos();
         if (BonificacionMD.existeCodigo(conn, this.idBonificacion)) {
             throw new IllegalArgumentException("El código de ingreso ya existe en el catálogo.");
@@ -51,6 +54,10 @@ public class Bonificacion {
 
     public static List<Bonificacion> consultarActivosDP(Connection conn) throws SQLException {
         return BonificacionMD.consultarActivos(conn);
+    }
+
+    public static String generarSiguienteCodigoDP(Connection conn) throws SQLException {
+        return BonificacionMD.generarSiguienteCodigo(conn);
     }
 
     public void validarDatos() {
