@@ -7,10 +7,10 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -23,7 +23,7 @@ import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 import util.ManejadorErroresSQL;
 
-/** Catálogo de conceptos de ingresos (bonificaciones) y descuentos de nómina. */
+/** Catálogo de conceptos de nómina: ingresos/bonificaciones y descuentos (HU-07). */
 public class VentanaConceptos extends JFrame {
 
     private final Sesion sesion;
@@ -32,39 +32,35 @@ public class VentanaConceptos extends JFrame {
         this.sesion = sesion;
         setTitle("Catálogo de Conceptos de Nómina");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(860, 560);
+        setSize(820, 560);
         setLocationRelativeTo(null);
-        construirInterfaz();
+        inicializarComponentes();
     }
 
-    private void construirInterfaz() {
+    private void inicializarComponentes() {
         JTabbedPane pestanas = new JTabbedPane();
-        pestanas.addTab("Ingresos / Bonificaciones", new PanelCatalogo(true));
-        pestanas.addTab("Descuentos", new PanelCatalogo(false));
+        pestanas.addTab("Ingresos / Bonificaciones", new PanelCatalogoConcepto(true));
+        pestanas.addTab("Descuentos", new PanelCatalogoConcepto(false));
         setContentPane(pestanas);
     }
 
-    private void aviso(String mensaje) {
-        JOptionPane.showMessageDialog(this, mensaje, "Catálogo de Conceptos", JOptionPane.INFORMATION_MESSAGE);
-    }
-
-    private void validacion(String mensaje) {
-        JOptionPane.showMessageDialog(this, mensaje, "Validación", JOptionPane.WARNING_MESSAGE);
-    }
-
-    /** Panel reutilizable para administrar el catálogo de bonificaciones o descuentos. */
-    private class PanelCatalogo extends JPanel {
+    private class PanelCatalogoConcepto extends JPanel {
 
         private final boolean esIngreso;
         private final JTextField txtCodigo = new JTextField(10);
-        private final JTextField txtDescripcion = new JTextField(28);
+        private final JTextField txtDescripcion = new JTextField(25);
         private final JTextField txtValor = new JTextField(10);
-        private final JTextField txtEstado = new JTextField(6);
+        private final JTextField txtEstado = new JTextField("ACT", 8);
+
+        private final JButton btnNuevo = new JButton("Nuevo / Limpiar");
         private final JButton btnGuardar = new JButton("Guardar");
         private final JButton btnActualizar = new JButton("Actualizar");
         private final JButton btnCambiarEstado = new JButton("Inactivar / Activar");
+        private final JButton btnCerrar = new JButton("Cerrar");
+
         private final DefaultTableModel modelo = new DefaultTableModel(
-                new String[]{"Código", "Descripción", "Valor", "Estado"}, 0) {
+                new String[]{"Código", "Descripción", "Valor por Defecto", "Estado"}, 0
+        ) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -72,44 +68,48 @@ public class VentanaConceptos extends JFrame {
         };
         private final JTable tabla = new JTable(modelo);
 
-        PanelCatalogo(boolean esIngreso) {
-            super(new BorderLayout(8, 8));
+        PanelCatalogoConcepto(boolean esIngreso) {
             this.esIngreso = esIngreso;
+            setLayout(new BorderLayout(10, 10));
             setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-            construirContenido();
+            construirInterfaz();
             aplicarPermisos();
             cargarDatos();
         }
 
-        private void construirContenido() {
-            JPanel formulario = new JPanel(new GridLayout(0, 4, 8, 8));
+        private void construirInterfaz() {
+            JPanel formulario = new JPanel(new GridLayout(4, 2, 8, 8));
             formulario.setBorder(BorderFactory.createTitledBorder(
-                    esIngreso ? "Datos de Bonificación (BONIFICACIONES)" : "Datos de Descuento (DESCUENTOS)"));
-            agregarCampo(formulario, esIngreso ? "Código (ej. BON-001):" : "Código (ej. DES-001):", txtCodigo);
-            agregarCampo(formulario, "Descripción:", txtDescripcion);
-            agregarCampo(formulario, "Valor por defecto:", txtValor);
-            agregarCampo(formulario, "Estado:", txtEstado);
-            txtEstado.setText("ACT");
+                    esIngreso ? "Datos del Concepto de Ingreso" : "Datos del Concepto de Descuento"
+            ));
             txtEstado.setEditable(false);
             txtEstado.setEnabled(false);
 
-            JPanel botones = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
-            JButton btnNuevo = new JButton("Nuevo / Limpiar");
-            JButton btnCerrar = new JButton("Cerrar");
+            formulario.add(new JLabel("Código (máx. 7 caracteres):"));
+            formulario.add(txtCodigo);
+            formulario.add(new JLabel("Descripción:"));
+            formulario.add(txtDescripcion);
+            formulario.add(new JLabel("Valor por defecto (>= 0):"));
+            formulario.add(txtValor);
+            formulario.add(new JLabel("Estado:"));
+            formulario.add(txtEstado);
+
+            JPanel panelBotones = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 6));
             btnNuevo.addActionListener(e -> limpiar());
             btnGuardar.addActionListener(e -> guardar());
             btnActualizar.addActionListener(e -> actualizar());
-            btnCambiarEstado.addActionListener(e -> alternarEstado());
+            btnCambiarEstado.addActionListener(e -> cambiarEstado());
             btnCerrar.addActionListener(e -> dispose());
-            botones.add(btnNuevo);
-            botones.add(btnGuardar);
-            botones.add(btnActualizar);
-            botones.add(btnCambiarEstado);
-            botones.add(btnCerrar);
 
-            JPanel superior = new JPanel(new BorderLayout(4, 4));
-            superior.add(formulario, BorderLayout.CENTER);
-            superior.add(botones, BorderLayout.SOUTH);
+            panelBotones.add(btnNuevo);
+            panelBotones.add(btnGuardar);
+            panelBotones.add(btnActualizar);
+            panelBotones.add(btnCambiarEstado);
+            panelBotones.add(btnCerrar);
+
+            JPanel panelSuperior = new JPanel(new BorderLayout(6, 6));
+            panelSuperior.add(formulario, BorderLayout.CENTER);
+            panelSuperior.add(panelBotones, BorderLayout.SOUTH);
 
             tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             tabla.getSelectionModel().addListSelectionListener(e -> {
@@ -118,130 +118,51 @@ public class VentanaConceptos extends JFrame {
                 }
             });
 
-            add(superior, BorderLayout.NORTH);
+            add(panelSuperior, BorderLayout.NORTH);
             add(new JScrollPane(tabla), BorderLayout.CENTER);
-        }
-
-        private void agregarCampo(JPanel panel, String etiqueta, JComponent campo) {
-            panel.add(new JLabel(etiqueta));
-            panel.add(campo);
         }
 
         private void aplicarPermisos() {
             boolean editable = sesion != null && sesion.puedeAdministrarConceptos();
-            for (JTextField campo : new JTextField[]{txtCodigo, txtDescripcion, txtValor}) {
-                campo.setEditable(editable);
-                campo.setEnabled(editable);
-            }
+            txtCodigo.setEnabled(editable);
+            txtCodigo.setEditable(editable);
+            txtDescripcion.setEnabled(editable);
+            txtDescripcion.setEditable(editable);
+            txtValor.setEnabled(editable);
+            txtValor.setEditable(editable);
+            btnNuevo.setEnabled(editable);
             btnGuardar.setEnabled(editable);
             btnActualizar.setEnabled(editable);
             btnCambiarEstado.setEnabled(editable);
         }
 
         private void cargarDatos() {
+            modelo.setRowCount(0);
             if (sesion == null || sesion.getConexionActiva() == null) {
                 return;
             }
             try {
-                modelo.setRowCount(0);
                 if (esIngreso) {
-                    for (Bonificacion b : Bonificacion.consultarTodosDP(sesion.getConexionActiva())) {
-                        modelo.addRow(new Object[]{b.getIdBonificacion(), b.getBonDescripcion(),
-                                String.format(Locale.US, "%.2f", b.getBonValor()), b.getBonEstado()});
+                    List<Bonificacion> lista = Bonificacion.consultarTodosDP(sesion.getConexionActiva());
+                    for (Bonificacion b : lista) {
+                        modelo.addRow(new Object[]{
+                            b.getIdBonificacion(),
+                            b.getBonDescripcion(),
+                            String.format(Locale.US, "%.2f", b.getBonValor()),
+                            b.getBonEstado()
+                        });
                     }
                 } else {
-                    for (Descuento d : Descuento.consultarTodosDP(sesion.getConexionActiva())) {
-                        modelo.addRow(new Object[]{d.getIdDescuento(), d.getDesDescripcion(),
-                                String.format(Locale.US, "%.2f", d.getDesValor()), d.getDesEstado()});
+                    List<Descuento> lista = Descuento.consultarTodosDP(sesion.getConexionActiva());
+                    for (Descuento d : lista) {
+                        modelo.addRow(new Object[]{
+                            d.getIdDescuento(),
+                            d.getDesDescripcion(),
+                            String.format(Locale.US, "%.2f", d.getDesValor()),
+                            d.getDesEstado()
+                        });
                     }
                 }
-            } catch (SQLException ex) {
-                ManejadorErroresSQL.mostrarError(VentanaConceptos.this, ex);
-            }
-        }
-
-        private double leerValor() {
-            String texto = txtValor.getText() != null ? txtValor.getText().trim().replace(",", ".") : "";
-            if (texto.isEmpty()) {
-                throw new IllegalArgumentException("El valor por defecto es obligatorio.");
-            }
-            try {
-                return Double.parseDouble(texto);
-            } catch (NumberFormatException ex) {
-                throw new IllegalArgumentException("El valor por defecto debe ser un número válido.");
-            }
-        }
-
-        private void guardar() {
-            try {
-                double valor = leerValor();
-                boolean ok = esIngreso
-                        ? new Bonificacion(txtCodigo.getText(), txtDescripcion.getText(), valor, "ACT")
-                                .registrarDP(sesion.getConexionActiva())
-                        : new Descuento(txtCodigo.getText(), txtDescripcion.getText(), valor, "ACT")
-                                .registrarDP(sesion.getConexionActiva());
-                if (ok) {
-                    aviso("Concepto registrado correctamente.");
-                    cargarDatos();
-                    limpiar();
-                }
-            } catch (IllegalArgumentException ex) {
-                validacion(ex.getMessage());
-            } catch (SQLException ex) {
-                ManejadorErroresSQL.mostrarError(VentanaConceptos.this, ex);
-            }
-        }
-
-        private void actualizar() {
-            try {
-                double valor = leerValor();
-                String estadoActual = txtEstado.getText();
-                boolean ok = esIngreso
-                        ? new Bonificacion(txtCodigo.getText(), txtDescripcion.getText(), valor, estadoActual)
-                                .actualizarDP(sesion.getConexionActiva())
-                        : new Descuento(txtCodigo.getText(), txtDescripcion.getText(), valor, estadoActual)
-                                .actualizarDP(sesion.getConexionActiva());
-                if (ok) {
-                    aviso("Concepto actualizado correctamente.");
-                    cargarDatos();
-                    limpiar();
-                } else {
-                    aviso("No se encontró el concepto especificado.");
-                }
-            } catch (IllegalArgumentException ex) {
-                validacion(ex.getMessage());
-            } catch (SQLException ex) {
-                ManejadorErroresSQL.mostrarError(VentanaConceptos.this, ex);
-            }
-        }
-
-        private void alternarEstado() {
-            int fila = tabla.getSelectedRow();
-            if (fila < 0) {
-                validacion("Seleccione un concepto de la tabla para cambiar su estado.");
-                return;
-            }
-            String codigo = txtCodigo.getText().trim();
-            String nuevoEstado = "ACT".equalsIgnoreCase(txtEstado.getText().trim()) ? "INA" : "ACT";
-            String accion = "INA".equals(nuevoEstado) ? "inactivar" : "activar";
-            if (JOptionPane.showConfirmDialog(VentanaConceptos.this,
-                    "¿Desea " + accion + " el concepto " + codigo + "?",
-                    "Confirmar cambio de estado", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-                return;
-            }
-            try {
-                boolean ok = esIngreso
-                        ? new Bonificacion(codigo, txtDescripcion.getText(), 0, txtEstado.getText())
-                                .cambiarEstadoDP(sesion.getConexionActiva(), nuevoEstado)
-                        : new Descuento(codigo, txtDescripcion.getText(), 0, txtEstado.getText())
-                                .cambiarEstadoDP(sesion.getConexionActiva(), nuevoEstado);
-                if (ok) {
-                    aviso("Estado actualizado a " + nuevoEstado + ".");
-                    cargarDatos();
-                    limpiar();
-                }
-            } catch (IllegalArgumentException ex) {
-                validacion(ex.getMessage());
             } catch (SQLException ex) {
                 ManejadorErroresSQL.mostrarError(VentanaConceptos.this, ex);
             }
@@ -260,15 +181,122 @@ public class VentanaConceptos extends JFrame {
             txtCodigo.setEditable(false);
         }
 
+        private void guardar() {
+            try {
+                double valor = parsearValor();
+                boolean ok;
+                if (esIngreso) {
+                    Bonificacion b = new Bonificacion(txtCodigo.getText(), txtDescripcion.getText(), valor, "ACT");
+                    ok = b.registrarDP(sesion.getConexionActiva());
+                } else {
+                    Descuento d = new Descuento(txtCodigo.getText(), txtDescripcion.getText(), valor, "ACT");
+                    ok = d.registrarDP(sesion.getConexionActiva());
+                }
+                if (ok) {
+                    mostrarInfo("Concepto registrado correctamente.");
+                    cargarDatos();
+                    limpiar();
+                }
+            } catch (IllegalArgumentException ex) {
+                mostrarAdvertencia(ex.getMessage());
+            } catch (SQLException ex) {
+                ManejadorErroresSQL.mostrarError(VentanaConceptos.this, ex);
+            }
+        }
+
+        private void actualizar() {
+            if (tabla.getSelectedRow() < 0 && txtCodigo.getText().trim().isEmpty()) {
+                mostrarAdvertencia("Seleccione un concepto de la tabla para actualizar.");
+                return;
+            }
+            try {
+                double valor = parsearValor();
+                String estadoActual = txtEstado.getText().trim().isEmpty() ? "ACT" : txtEstado.getText().trim();
+                boolean ok;
+                if (esIngreso) {
+                    Bonificacion b = new Bonificacion(txtCodigo.getText(), txtDescripcion.getText(), valor, estadoActual);
+                    ok = b.actualizarDP(sesion.getConexionActiva());
+                } else {
+                    Descuento d = new Descuento(txtCodigo.getText(), txtDescripcion.getText(), valor, estadoActual);
+                    ok = d.actualizarDP(sesion.getConexionActiva());
+                }
+                if (ok) {
+                    mostrarInfo("Concepto actualizado correctamente.");
+                    cargarDatos();
+                    limpiar();
+                } else {
+                    mostrarAdvertencia("No se encontró el concepto seleccionado.");
+                }
+            } catch (IllegalArgumentException ex) {
+                mostrarAdvertencia(ex.getMessage());
+            } catch (SQLException ex) {
+                ManejadorErroresSQL.mostrarError(VentanaConceptos.this, ex);
+            }
+        }
+
+        private void cambiarEstado() {
+            int fila = tabla.getSelectedRow();
+            if (fila < 0) {
+                mostrarAdvertencia("Seleccione un concepto de la tabla para cambiar su estado.");
+                return;
+            }
+            int idx = tabla.convertRowIndexToModel(fila);
+            String codigo = String.valueOf(modelo.getValueAt(idx, 0)).trim();
+            String estadoActual = String.valueOf(modelo.getValueAt(idx, 3)).trim();
+            String nuevoEstado = "ACT".equalsIgnoreCase(estadoActual) ? "INA" : "ACT";
+            try {
+                boolean ok;
+                if (esIngreso) {
+                    Bonificacion b = new Bonificacion();
+                    b.setIdBonificacion(codigo);
+                    ok = b.cambiarEstadoDP(sesion.getConexionActiva(), nuevoEstado);
+                } else {
+                    Descuento d = new Descuento();
+                    d.setIdDescuento(codigo);
+                    ok = d.cambiarEstadoDP(sesion.getConexionActiva(), nuevoEstado);
+                }
+                if (ok) {
+                    mostrarInfo("Estado del concepto actualizado a " + nuevoEstado + ".");
+                    cargarDatos();
+                    limpiar();
+                } else {
+                    mostrarAdvertencia("No se encontró el concepto seleccionado.");
+                }
+            } catch (IllegalArgumentException ex) {
+                mostrarAdvertencia(ex.getMessage());
+            } catch (SQLException ex) {
+                ManejadorErroresSQL.mostrarError(VentanaConceptos.this, ex);
+            }
+        }
+
         private void limpiar() {
+            tabla.clearSelection();
             txtCodigo.setText("");
             txtDescripcion.setText("");
             txtValor.setText("");
             txtEstado.setText("ACT");
-            tabla.clearSelection();
-            if (sesion != null && sesion.puedeAdministrarConceptos()) {
-                txtCodigo.setEditable(true);
+            boolean editable = sesion != null && sesion.puedeAdministrarConceptos();
+            txtCodigo.setEditable(editable);
+        }
+
+        private double parsearValor() {
+            String texto = txtValor.getText() != null ? txtValor.getText().trim() : "";
+            if (texto.isEmpty()) {
+                throw new IllegalArgumentException("El valor por defecto es obligatorio.");
             }
+            try {
+                return Double.parseDouble(texto);
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException("El valor por defecto debe ser un número válido mayor o igual a 0.");
+            }
+        }
+
+        private void mostrarInfo(String mensaje) {
+            JOptionPane.showMessageDialog(VentanaConceptos.this, mensaje, "Conceptos de Nómina", JOptionPane.INFORMATION_MESSAGE);
+        }
+
+        private void mostrarAdvertencia(String mensaje) {
+            JOptionPane.showMessageDialog(VentanaConceptos.this, mensaje, "Validación", JOptionPane.WARNING_MESSAGE);
         }
     }
 }

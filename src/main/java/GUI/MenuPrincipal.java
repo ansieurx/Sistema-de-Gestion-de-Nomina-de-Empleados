@@ -82,11 +82,12 @@ public class MenuPrincipal extends JFrame {
         });
 
         JButton btnNomina = new JButton("Módulo de Nómina y Pagos");
-        btnNomina.setEnabled(sesion != null && sesion.getRolActivo() != null);
+        boolean tieneAccesoNomina = sesion != null && (sesion.esSoloConsulta() || sesion.puedeAdministrarEstructura());
+        btnNomina.setEnabled(tieneAccesoNomina);
         btnNomina.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                abrirOpcionesNomina();
+                abrirModuloNomina();
             }
         });
 
@@ -121,14 +122,14 @@ public class MenuPrincipal extends JFrame {
         return "Sin rol";
     }
 
-    private void abrirOpcionesNomina() {
-        Object[] opciones = {
+    private void abrirModuloNomina() {
+        String[] opciones = {
             "Catálogo de Conceptos de Nómina",
             "Generación y Gestión de Rol de Pagos"
         };
         int seleccion = JOptionPane.showOptionDialog(
                 this,
-                "Seleccione una opción del Módulo de Nómina:",
+                "Seleccione la opción del módulo de nómina y pagos:",
                 "Módulo de Nómina y Pagos",
                 JOptionPane.DEFAULT_OPTION,
                 JOptionPane.QUESTION_MESSAGE,
@@ -139,21 +140,17 @@ public class MenuPrincipal extends JFrame {
         if (seleccion == 0) {
             new VentanaConceptos(sesion).setVisible(true);
         } else if (seleccion == 1) {
-            abrirModuloRolPagos();
+            if (sesion != null && sesion.esJefe()) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No tiene permisos para esta operación",
+                        "Acceso Restringido",
+                        JOptionPane.WARNING_MESSAGE
+                );
+                return;
+            }
+            new VentanaRolPagos(sesion).setVisible(true);
         }
-    }
-
-    private void abrirModuloRolPagos() {
-        if ("rol_jefe".equalsIgnoreCase(sesion.getRolActivo())) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Acceso restringido: solo el Auxiliar de TTHH puede generar el rol de pagos mensual.",
-                    "Acceso Restringido",
-                    JOptionPane.WARNING_MESSAGE
-            );
-            return;
-        }
-        new VentanaRolPagos(sesion).setVisible(true);
     }
 
     private void cerrarSesion() {

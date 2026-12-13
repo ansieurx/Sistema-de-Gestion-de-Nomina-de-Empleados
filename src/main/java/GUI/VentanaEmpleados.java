@@ -3,7 +3,6 @@ package GUI;
 import DP.Cargo;
 import DP.Departamento;
 import DP.Empleado;
-import DP.HistorialSalario;
 import DP.Sesion;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -40,7 +39,6 @@ public class VentanaEmpleados extends JFrame {
     private final JButton guardar = new JButton("Guardar"), actualizar = new JButton("Actualizar");
     private final JButton btnInactivar = new JButton("Dar de Baja (Inactivar)");
     private final JButton btnReintegrar = new JButton("Reintegrar");
-    private final JButton btnHistorial = new JButton("Ver Historial Salarial");
 
     public VentanaEmpleados(Sesion sesion) {
         this.sesion = sesion; setTitle("Gestión de Empleados"); setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -53,10 +51,8 @@ public class VentanaEmpleados extends JFrame {
         tabla.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) cargarSeleccion(); });
         JPanel botones = new JPanel(new FlowLayout()); JButton nuevo = new JButton("Nuevo / Limpiar"), cerrar = new JButton("Cerrar");
         nuevo.addActionListener(e -> limpiar()); guardar.addActionListener(e -> guardar()); actualizar.addActionListener(e -> actualizar());
-        btnInactivar.addActionListener(e -> inactivar()); btnReintegrar.addActionListener(e -> reintegrar());
-        btnHistorial.addActionListener(e -> verHistorialSalarial()); cerrar.addActionListener(e -> dispose());
-        botones.add(nuevo); botones.add(guardar); botones.add(actualizar);
-        botones.add(btnInactivar); botones.add(btnReintegrar); botones.add(btnHistorial); botones.add(cerrar);
+        btnInactivar.addActionListener(e -> inactivar()); btnReintegrar.addActionListener(e -> reintegrar()); cerrar.addActionListener(e -> dispose());
+        botones.add(nuevo); botones.add(guardar); botones.add(actualizar); botones.add(btnInactivar); botones.add(btnReintegrar); botones.add(cerrar);
         JPanel datos = new JPanel(new BorderLayout()); datos.add(tabs, BorderLayout.CENTER); datos.add(botones, BorderLayout.SOUTH);
         JPanel barraBusqueda = new JPanel(new FlowLayout(FlowLayout.LEFT));
         barraBusqueda.add(new JLabel("Buscar (apellido o código):")); barraBusqueda.add(txtBuscar);
@@ -73,7 +69,18 @@ public class VentanaEmpleados extends JFrame {
         boolean editar = sesion != null && !sesion.esSoloConsulta();
         guardar.setEnabled(editar); actualizar.setEnabled(editar);
         personales.setEditable(editar); laborales.setEditable(editar); financieros.setEditable(editar);
-        actualizarBotonesSeleccion(null);
+        actualizarBotonesEstado(null);
+    }
+    private void actualizarBotonesEstado(Empleado seleccionado) {
+        boolean editar = sesion != null && !sesion.esSoloConsulta();
+        if (!editar || seleccionado == null) {
+            btnInactivar.setEnabled(false);
+            btnReintegrar.setEnabled(false);
+            return;
+        }
+        boolean activo = seleccionado.estaActivo();
+        btnInactivar.setEnabled(activo);
+        btnReintegrar.setEnabled(!activo);
     }
     private void cargarCatalogos() {
         if (sesion == null || sesion.getConexionActiva() == null) return;
@@ -99,7 +106,6 @@ public class VentanaEmpleados extends JFrame {
         for (Empleado e : empleados) {
             modelo.addRow(new Object[]{e.getIdEmpleado(), e.getEmpCedula(), e.getEmpNombre1() + " " + e.getEmpApellido1(), e.getEmpEstado()});
         }
-        actualizarBotonesSeleccion(null);
     }
     private Empleado leerFormulario() {
         Empleado e = personales.aplicarA(new Empleado()); laborales.aplicarA(e); financieros.aplicarA(e); return e;
@@ -121,83 +127,50 @@ public class VentanaEmpleados extends JFrame {
             }
         } catch (IllegalArgumentException ex) { validacion(ex); } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
     }
-    private Empleado obtenerEmpleadoSeleccionado() {
-        int fila = tabla.getSelectedRow();
-        if (fila < 0) return null;
-        return empleados.get(tabla.convertRowIndexToModel(fila));
-    }
-    private void actualizarBotonesSeleccion(Empleado seleccionado) {
-        boolean haySeleccion = seleccionado != null;
-        btnHistorial.setEnabled(haySeleccion);
-        boolean puedeEditar = sesion != null && !sesion.esSoloConsulta();
-        if (!puedeEditar || !haySeleccion) {
-            btnInactivar.setEnabled(false);
-            btnReintegrar.setEnabled(false);
-            return;
-        }
-        String estado = seleccionado.getEmpEstado();
-        btnInactivar.setEnabled("ACT".equals(estado));
-        btnReintegrar.setEnabled("INA".equals(estado));
-    }
     private void inactivar() {
-        Empleado seleccionado = obtenerEmpleadoSeleccionado();
-        if (seleccionado == null) { aviso("Seleccione un empleado de la tabla."); return; }
-        int opcion = JOptionPane.showConfirmDialog(this,
+        String idEmpleado = obtenerIdSeleccionado();
+        if (idEmpleado == null) { aviso("Seleccione un empleado de la tabla para inactivarlo."); return; }
+        int confirmacion = JOptionPane.showConfirmDialog(
+                this,
                 "¿Desea inactivar al empleado seleccionado? Se conservará todo su historial.",
-                "Confirmar baja lógica", JOptionPane.YES_NO_OPTION);
-        if (opcion != JOptionPane.YES_OPTION) return;
+                "Confirmar Baja Lógica",
+                JOptionPane.YES_NO_OPTION
+        );
+        if (confirmacion != JOptionPane.YES_OPTION) return;
         try {
-            Empleado.inactivarEmpleadoDP(sesion.getConexionActiva(), seleccionado.getIdEmpleado());
+            Empleado.inactivarEmpleadoDP(sesion.getConexionActiva(), idEmpleado);
             aviso("Empleado inactivado correctamente (estado INA).");
             cargarDatos();
             limpiar();
         } catch (IllegalArgumentException ex) { validacion(ex); } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
     }
     private void reintegrar() {
-        Empleado seleccionado = obtenerEmpleadoSeleccionado();
-        if (seleccionado == null) { aviso("Seleccione un empleado de la tabla."); return; }
-        int opcion = JOptionPane.showConfirmDialog(this,
+        String idEmpleado = obtenerIdSeleccionado();
+        if (idEmpleado == null) { aviso("Seleccione un empleado de la tabla para reintegrarlo."); return; }
+        int confirmacion = JOptionPane.showConfirmDialog(
+                this,
                 "¿Desea reintegrar al empleado seleccionado a estado activo (ACT)?",
-                "Confirmar reintegro", JOptionPane.YES_NO_OPTION);
-        if (opcion != JOptionPane.YES_OPTION) return;
+                "Confirmar Reintegro",
+                JOptionPane.YES_NO_OPTION
+        );
+        if (confirmacion != JOptionPane.YES_OPTION) return;
         try {
-            Empleado.reintegrarEmpleadoDP(sesion.getConexionActiva(), seleccionado.getIdEmpleado());
+            Empleado.reintegrarEmpleadoDP(sesion.getConexionActiva(), idEmpleado);
             aviso("Empleado reintegrado correctamente (estado ACT).");
             cargarDatos();
             limpiar();
         } catch (IllegalArgumentException ex) { validacion(ex); } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
     }
-    private void verHistorialSalarial() {
-        Empleado seleccionado = obtenerEmpleadoSeleccionado();
-        if (seleccionado == null || sesion == null || sesion.getConexionActiva() == null) return;
-        try {
-            List<HistorialSalario> historial = HistorialSalario.consultarPorEmpleadoDP(
-                    sesion.getConexionActiva(), seleccionado.getIdEmpleado());
-            if (historial.isEmpty()) {
-                aviso("El empleado no tiene registros en su historial salarial.");
-                return;
-            }
-            DefaultTableModel modeloHist = new DefaultTableModel(
-                    new String[]{"Código", "Sueldo", "Fecha Cambio", "Motivo"}, 0) {
-                @Override public boolean isCellEditable(int row, int column) { return false; }
-            };
-            for (HistorialSalario h : historial) {
-                modeloHist.addRow(new Object[]{
-                        h.getIdHistSalario(), String.format("%.2f", h.getHsSueldo()),
-                        h.getHsFechaCambio(), h.getHsMotivo()
-                });
-            }
-            JTable tablaHist = new JTable(modeloHist);
-            tablaHist.setPreferredScrollableViewportSize(new Dimension(620, 220));
-            JOptionPane.showMessageDialog(this, new JScrollPane(tablaHist),
-                    "Historial Salarial - " + seleccionado.getIdEmpleado(), JOptionPane.PLAIN_MESSAGE);
-        } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
+    private String obtenerIdSeleccionado() {
+        int fila = tabla.getSelectedRow();
+        if (fila < 0) return null;
+        return String.valueOf(modelo.getValueAt(tabla.convertRowIndexToModel(fila), 0)).trim();
     }
     private void cargarSeleccion() {
-        Empleado e = obtenerEmpleadoSeleccionado();
-        if (e == null) { actualizarBotonesSeleccion(null); return; }
+        int fila = tabla.getSelectedRow(); if (fila < 0) return;
+        Empleado e = empleados.get(tabla.convertRowIndexToModel(fila));
         personales.cargar(e); laborales.cargar(e); financieros.cargar(e);
-        actualizarBotonesSeleccion(e);
+        actualizarBotonesEstado(e);
     }
     private void limpiar() { tabla.clearSelection(); personales.limpiar(); laborales.limpiar(); financieros.limpiar(); aplicarPermisos(); }
     private void aviso(String mensaje) { JOptionPane.showMessageDialog(this, mensaje, "Empleados", JOptionPane.INFORMATION_MESSAGE); }

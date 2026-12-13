@@ -30,16 +30,20 @@ public class Sesion {
         return "rol_gerente".equals(this.rolActivo);
     }
 
-    public boolean puedeAdministrarConceptos() {
-        return "rol_jefe".equalsIgnoreCase(this.rolActivo);
-    }
-
     public boolean esSoloConsulta() {
-        return !puedeAdministrarEstructura();
+        return "rol_jefe".equals(this.rolActivo) || "rol_auxiliar".equals(this.rolActivo);
     }
 
     public boolean puedeGenerarRolPagos() {
         return "rol_auxiliar".equalsIgnoreCase(this.rolActivo);
+    }
+
+    public boolean puedeAdministrarConceptos() {
+        return "rol_jefe".equalsIgnoreCase(this.rolActivo);
+    }
+
+    public boolean esJefe() {
+        return "rol_jefe".equalsIgnoreCase(this.rolActivo);
     }
 
     public String getUsuario() {

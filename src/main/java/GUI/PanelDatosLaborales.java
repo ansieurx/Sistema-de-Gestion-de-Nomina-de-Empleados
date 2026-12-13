@@ -45,7 +45,7 @@ public class PanelDatosLaborales extends JPanel {
     public void limpiar() {
         if (cargo.getItemCount() > 0) cargo.setSelectedIndex(0);
         if (departamento.getItemCount() > 0) departamento.setSelectedIndex(0);
-        contrato.setSelectedIndex(0); estado.setSelectedItem("ACT"); ingreso.setText("");
+        contrato.setSelectedIndex(0); estado.setSelectedItem("ACT"); estado.setEnabled(false); ingreso.setText("");
     }
     public void setEditable(boolean editable) {
         cargo.setEnabled(editable); departamento.setEnabled(editable); contrato.setEnabled(editable); estado.setEnabled(false);

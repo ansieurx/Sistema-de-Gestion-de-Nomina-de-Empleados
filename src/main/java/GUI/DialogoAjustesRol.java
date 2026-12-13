@@ -9,24 +9,19 @@ import DP.Pago;
 import DP.Sesion;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Frame;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.sql.SQLException;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import javax.swing.BorderFactory;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -37,160 +32,135 @@ import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
 import util.ManejadorErroresSQL;
 
-/** Subdiálogo modal para gestionar bonificaciones y descuentos del catálogo sobre un rol (HU-09). */
+/** Subdiálogo modal para gestionar bonificaciones y descuentos de un colaborador en un rol (HU-09). */
 public class DialogoAjustesRol extends JDialog {
 
     private final Sesion sesion;
     private final Pago pagoSeleccionado;
     private EmpleadoXPago detalleEmpleado;
     private final boolean puedeEditar;
-    private final String estadoRol;
 
     private final JLabel lblSueldoBase = new JLabel();
     private final JLabel lblTotalIngresos = new JLabel();
     private final JLabel lblTotalDescuentos = new JLabel();
-    private final JLabel lblNetoDepositar = new JLabel();
+    private final JLabel lblNeto = new JLabel();
     private final JLabel lblAlerta = new JLabel();
-    private PanelAjuste panelBonificaciones;
-    private PanelAjuste panelDescuentos;
+
+    private PanelTabAjuste tabBonificaciones;
+    private PanelTabAjuste tabDescuentos;
 
     public DialogoAjustesRol(Frame owner, Sesion sesion, Pago pagoSeleccionado, EmpleadoXPago detalleEmpleado) {
-        super(owner, "Bonificaciones y Descuentos - " + detalleEmpleado.getNombreCompletoEmpleado(), true);
+        super(owner, "Bonificaciones y Descuentos del Colaborador", true);
         this.sesion = sesion;
         this.pagoSeleccionado = pagoSeleccionado;
         this.detalleEmpleado = detalleEmpleado;
-        this.estadoRol = pagoSeleccionado.getPaEstado() != null ? pagoSeleccionado.getPaEstado().trim() : "";
+        String estadoRol = pagoSeleccionado != null ? pagoSeleccionado.getPaEstado().trim() : "";
         this.puedeEditar = sesion != null && sesion.puedeGenerarRolPagos() && "ABI".equalsIgnoreCase(estadoRol);
 
-        setSize(900, 620);
-        setLocationRelativeTo(owner);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        construirInterfaz();
-        actualizarCabeceraResumen();
-        recargarDatos();
+        setSize(820, 620);
+        setLocationRelativeTo(owner);
+        construirInterfaz(estadoRol);
+        actualizarCabecera();
     }
 
-    private void construirInterfaz() {
-        JPanel principal = new JPanel(new BorderLayout(8, 8));
-        principal.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    private void construirInterfaz(String estadoRol) {
+        JPanel raiz = new JPanel(new BorderLayout(10, 10));
+        raiz.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
 
-        principal.add(crearPanelCabecera(), BorderLayout.NORTH);
+        JPanel panelNorte = new JPanel(new BorderLayout(6, 6));
+        if (!puedeEditar) {
+            JLabel lblBanner = new JLabel(
+                    "Modo solo lectura: el rol se encuentra en estado " + estadoRol + " y no admite modificaciones."
+            );
+            lblBanner.setForeground(new Color(160, 40, 20));
+            lblBanner.setFont(new Font("SansSerif", Font.BOLD, 12));
+            lblBanner.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(210, 140, 120)),
+                    BorderFactory.createEmptyBorder(6, 8, 6, 8)
+            ));
+            panelNorte.add(lblBanner, BorderLayout.NORTH);
+        }
 
+        JPanel cabecera = new JPanel(new GridLayout(4, 2, 10, 4));
+        cabecera.setBorder(BorderFactory.createTitledBorder("Resumen del Colaborador en el Rol"));
+        String periodo = pagoSeleccionado.getIdPago() + " (" + pagoSeleccionado.getPaMes() + " " + pagoSeleccionado.getPaAnio() + ")";
+        String colaborador = detalleEmpleado.getIdEmpleado() + " - " + detalleEmpleado.getNombreCompletoEmpleado();
+
+        cabecera.add(new JLabel("Periodo: " + periodo));
+        cabecera.add(new JLabel("Estado del Rol: " + estadoRol));
+        cabecera.add(new JLabel("Colaborador: " + colaborador));
+        cabecera.add(lblSueldoBase);
+        cabecera.add(lblTotalIngresos);
+        cabecera.add(lblTotalDescuentos);
+        cabecera.add(lblNeto);
+        cabecera.add(lblAlerta);
+        panelNorte.add(cabecera, BorderLayout.CENTER);
+
+        tabBonificaciones = new PanelTabAjuste(true);
+        tabDescuentos = new PanelTabAjuste(false);
         JTabbedPane pestanas = new JTabbedPane();
-        panelBonificaciones = new PanelAjuste(true);
-        panelDescuentos = new PanelAjuste(false);
-        pestanas.addTab("Bonificaciones del Colaborador", panelBonificaciones);
-        pestanas.addTab("Descuentos del Colaborador", panelDescuentos);
-        principal.add(pestanas, BorderLayout.CENTER);
+        pestanas.addTab("Bonificaciones del Colaborador", tabBonificaciones);
+        pestanas.addTab("Descuentos del Colaborador", tabDescuentos);
 
-        JPanel pie = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel panelSur = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton btnCerrar = new JButton("Cerrar");
         btnCerrar.addActionListener(e -> dispose());
-        pie.add(btnCerrar);
-        principal.add(pie, BorderLayout.SOUTH);
+        panelSur.add(btnCerrar);
 
-        setContentPane(principal);
+        raiz.add(panelNorte, BorderLayout.NORTH);
+        raiz.add(pestanas, BorderLayout.CENTER);
+        raiz.add(panelSur, BorderLayout.SOUTH);
+        setContentPane(raiz);
     }
 
-    private JPanel crearPanelCabecera() {
-        JPanel contenedor = new JPanel(new BorderLayout(6, 6));
-        JPanel datos = new JPanel(new GridLayout(0, 4, 8, 4));
-        datos.setBorder(BorderFactory.createTitledBorder("Resumen del Colaborador en el Rol"));
+    private void actualizarCabecera() {
+        lblSueldoBase.setText("Sueldo Base: $" + formatear(detalleEmpleado.getEpSueldo()));
+        lblTotalIngresos.setText("Total Ingresos: $" + formatear(detalleEmpleado.getTotalIngresos()));
+        lblTotalDescuentos.setText("Total Descuentos: $" + formatear(detalleEmpleado.getEpDescuentos()));
+        lblNeto.setText("Neto a Depositar: $" + formatear(detalleEmpleado.getEpValorNeto()));
 
-        datos.add(new JLabel("Periodo:"));
-        datos.add(new JLabel(pagoSeleccionado.getIdPago() + " (" + pagoSeleccionado.getPaMes()
-                + " " + pagoSeleccionado.getPaAnio() + ")"));
-        datos.add(new JLabel("Estado del Rol:"));
-        datos.add(new JLabel(estadoRol));
-
-        datos.add(new JLabel("Colaborador:"));
-        datos.add(new JLabel(detalleEmpleado.getCedulaEmpleado() + " - "
-                + detalleEmpleado.getNombreCompletoEmpleado()));
-        datos.add(new JLabel("Sueldo Base:"));
-        datos.add(lblSueldoBase);
-
-        datos.add(new JLabel("Total Ingresos:"));
-        datos.add(lblTotalIngresos);
-        datos.add(new JLabel("Total Descuentos:"));
-        datos.add(lblTotalDescuentos);
-
-        datos.add(new JLabel("Neto a Depositar:"));
-        lblNetoDepositar.setFont(new Font("SansSerif", Font.BOLD, 12));
-        datos.add(lblNetoDepositar);
-        lblAlerta.setForeground(new Color(180, 0, 0));
-        lblAlerta.setFont(new Font("SansSerif", Font.BOLD, 12));
-        datos.add(new JLabel("Estado Neto:"));
-        datos.add(lblAlerta);
-
-        contenedor.add(datos, BorderLayout.CENTER);
-
-        if (!puedeEditar) {
-            JLabel banner = new JLabel("Modo solo lectura: el rol se encuentra en estado "
-                    + estadoRol + " y no admite modificaciones.");
-            banner.setOpaque(true);
-            banner.setBackground(new Color(255, 243, 205));
-            banner.setForeground(new Color(133, 100, 4));
-            banner.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-            contenedor.add(banner, BorderLayout.SOUTH);
-        }
-        return contenedor;
-    }
-
-    private void actualizarCabeceraResumen() {
-        lblSueldoBase.setText(formatear(detalleEmpleado.getEpSueldo()));
-        lblTotalIngresos.setText(formatear(detalleEmpleado.getTotalIngresos()));
-        lblTotalDescuentos.setText(formatear(detalleEmpleado.getEpDescuentos()));
-        lblNetoDepositar.setText(formatear(detalleEmpleado.getEpValorNeto()));
         if (detalleEmpleado.esDescuentoMayorAIngresos()) {
             lblAlerta.setText("ALERTA: Descuentos > Ingresos");
+            lblAlerta.setForeground(Color.RED);
+            lblAlerta.setFont(new Font("SansSerif", Font.BOLD, 12));
         } else {
-            lblAlerta.setText("OK");
+            lblAlerta.setText("Estado financiero: OK");
+            lblAlerta.setForeground(new Color(0, 120, 60));
+            lblAlerta.setFont(new Font("SansSerif", Font.PLAIN, 12));
         }
     }
 
-    private void recargarDatos() {
-        panelBonificaciones.cargarCatalogo();
-        panelDescuentos.cargarCatalogo();
-        panelBonificaciones.cargarAsignados();
-        panelDescuentos.cargarAsignados();
-        actualizarDetalleDesdeBD();
-    }
-
-    private void actualizarDetalleDesdeBD() {
-        if (sesion == null || sesion.getConexionActiva() == null) {
-            return;
-        }
-        try {
-            List<EmpleadoXPago> lista = EmpleadoXPago.consultarPorPagoDP(
-                    sesion.getConexionActiva(), pagoSeleccionado.getIdPago());
-            for (EmpleadoXPago det : lista) {
-                if (detalleEmpleado.getIdEmpleado().equalsIgnoreCase(det.getIdEmpleado())) {
-                    this.detalleEmpleado = det;
-                    break;
-                }
+    private void refrescarDetalleYCabecera() throws SQLException {
+        List<EmpleadoXPago> detalles = EmpleadoXPago.consultarPorPagoDP(
+                sesion.getConexionActiva(),
+                pagoSeleccionado.getIdPago()
+        );
+        for (EmpleadoXPago item : detalles) {
+            if (detalleEmpleado.getIdEmpleado().equalsIgnoreCase(item.getIdEmpleado())) {
+                this.detalleEmpleado = item;
+                break;
             }
-            actualizarCabeceraResumen();
-        } catch (SQLException ex) {
-            ManejadorErroresSQL.mostrarError(this, ex);
         }
+        actualizarCabecera();
     }
 
     private String formatear(double valor) {
-        return String.format(Locale.US, "$ %.2f", valor);
+        return String.format(Locale.US, "%.2f", valor);
     }
 
-    /** Panel reutilizable para gestionar bonificaciones o descuentos asignados al colaborador. */
-    private class PanelAjuste extends JPanel {
+    private class PanelTabAjuste extends JPanel {
 
         private final boolean esBonificacion;
         private final JComboBox<Object> cmbConcepto = new JComboBox<>();
         private final JTextField txtValor = new JTextField(10);
-        private final JTextField txtObservacion = new JTextField(18);
-        private final JButton btnAgregar;
-        private final JButton btnQuitar;
-        private final Map<String, String> observaciones = new HashMap<>();
+        private final JTextField txtObservacion = new JTextField(20);
+        private final JButton btnAgregar = new JButton("Agregar");
+        private final JButton btnQuitar = new JButton("Quitar");
+
         private final DefaultTableModel modelo = new DefaultTableModel(
-                new String[]{"Código", "Concepto", "Fecha", "Valor", "Observación"}, 0) {
+                new String[]{"Código", "Descripción", "Cantidad", "Valor", "Estado"}, 0
+        ) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -198,124 +168,110 @@ public class DialogoAjustesRol extends JDialog {
         };
         private final JTable tabla = new JTable(modelo);
 
-        PanelAjuste(boolean esBonificacion) {
-            super(new BorderLayout(8, 8));
+        PanelTabAjuste(boolean esBonificacion) {
             this.esBonificacion = esBonificacion;
-            this.btnAgregar = new JButton(esBonificacion ? "Agregar Bonificación" : "Agregar Descuento");
-            this.btnQuitar = new JButton(esBonificacion ? "Quitar Seleccionada" : "Quitar Seleccionado");
+            setLayout(new BorderLayout(8, 8));
             setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-            construirContenido();
-            aplicarPermisos();
+            construir();
+            cargarCatalogoActivo();
+            cargarAjustes();
+            aplicarBloqueo();
         }
 
-        private void construirContenido() {
+        private void construir() {
+            JPanel form = new JPanel(new GridLayout(3, 2, 8, 6));
             cmbConcepto.setEditable(false);
-            cmbConcepto.setRenderer(new DefaultListCellRenderer() {
-                @Override
-                public Component getListCellRendererComponent(JList<?> list, Object value, int index,
-                                                              boolean isSelected, boolean cellHasFocus) {
-                    super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                    if (value instanceof Bonificacion b) {
-                        setText(b.getIdBonificacion() + " - " + b.getBonDescripcion());
-                    } else if (value instanceof Descuento d) {
-                        setText(d.getIdDescuento() + " - " + d.getDesDescripcion());
-                    }
-                    return this;
-                }
-            });
-            cmbConcepto.addActionListener(e -> precargarValor());
+            cmbConcepto.addActionListener(e -> precargarValorConcepto());
 
-            JPanel formulario = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-            formulario.setBorder(BorderFactory.createTitledBorder("Conceptos Activos del Catálogo"));
-            formulario.add(new JLabel("Concepto:"));
-            formulario.add(cmbConcepto);
-            formulario.add(new JLabel("Valor ($):"));
-            formulario.add(txtValor);
-            formulario.add(new JLabel("Observación:"));
-            formulario.add(txtObservacion);
+            form.add(new JLabel(esBonificacion ? "Bonificación activa:" : "Descuento activo:"));
+            form.add(cmbConcepto);
+            form.add(new JLabel("Valor ($):"));
+            form.add(txtValor);
+            form.add(new JLabel("Observación:"));
+            form.add(txtObservacion);
 
-            JPanel acciones = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-            btnAgregar.addActionListener(e -> agregar());
-            btnQuitar.addActionListener(e -> quitar());
-            acciones.add(btnAgregar);
-            acciones.add(btnQuitar);
+            JPanel botones = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+            btnAgregar.addActionListener(e -> agregarAjuste());
+            btnQuitar.addActionListener(e -> quitarAjuste());
+            botones.add(btnAgregar);
+            botones.add(btnQuitar);
 
-            JPanel superior = new JPanel(new BorderLayout());
-            superior.add(formulario, BorderLayout.CENTER);
-            superior.add(acciones, BorderLayout.SOUTH);
+            JPanel superior = new JPanel(new BorderLayout(4, 4));
+            superior.add(form, BorderLayout.CENTER);
+            superior.add(botones, BorderLayout.SOUTH);
 
             tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             add(superior, BorderLayout.NORTH);
             add(new JScrollPane(tabla), BorderLayout.CENTER);
         }
 
-        private void aplicarPermisos() {
+        private void aplicarBloqueo() {
             cmbConcepto.setEnabled(puedeEditar);
-            txtValor.setEditable(puedeEditar);
             txtValor.setEnabled(puedeEditar);
-            txtObservacion.setEditable(puedeEditar);
+            txtValor.setEditable(puedeEditar);
             txtObservacion.setEnabled(puedeEditar);
+            txtObservacion.setEditable(puedeEditar);
             btnAgregar.setEnabled(puedeEditar);
             btnQuitar.setEnabled(puedeEditar);
         }
 
-        private void precargarValor() {
-            Object item = cmbConcepto.getSelectedItem();
-            if (item instanceof Bonificacion b && b.getBonValor() > 0) {
-                txtValor.setText(String.format(Locale.US, "%.2f", b.getBonValor()));
-            } else if (item instanceof Descuento d && d.getDesValor() > 0) {
-                txtValor.setText(String.format(Locale.US, "%.2f", d.getDesValor()));
-            }
-        }
-
-        void cargarCatalogo() {
+        private void cargarCatalogoActivo() {
+            cmbConcepto.removeAllItems();
             if (sesion == null || sesion.getConexionActiva() == null) {
                 return;
             }
             try {
-                cmbConcepto.removeAllItems();
                 if (esBonificacion) {
                     for (Bonificacion b : Bonificacion.consultarActivosDP(sesion.getConexionActiva())) {
-                        if ("ACT".equalsIgnoreCase(b.getBonEstado())) {
-                            cmbConcepto.addItem(b);
-                        }
+                        cmbConcepto.addItem(b);
                     }
                 } else {
                     for (Descuento d : Descuento.consultarActivosDP(sesion.getConexionActiva())) {
-                        if ("ACT".equalsIgnoreCase(d.getDesEstado())) {
-                            cmbConcepto.addItem(d);
-                        }
+                        cmbConcepto.addItem(d);
                     }
                 }
-                precargarValor();
+                precargarValorConcepto();
             } catch (SQLException ex) {
                 ManejadorErroresSQL.mostrarError(DialogoAjustesRol.this, ex);
             }
         }
 
-        void cargarAsignados() {
+        private void precargarValorConcepto() {
+            Object seleccionado = cmbConcepto.getSelectedItem();
+            if (seleccionado instanceof Bonificacion b) {
+                txtValor.setText(String.format(Locale.US, "%.2f", b.getBonValor()));
+            } else if (seleccionado instanceof Descuento d) {
+                txtValor.setText(String.format(Locale.US, "%.2f", d.getDesValor()));
+            } else {
+                txtValor.setText("");
+            }
+        }
+
+        private void cargarAjustes() {
+            modelo.setRowCount(0);
             if (sesion == null || sesion.getConexionActiva() == null) {
                 return;
             }
             try {
-                modelo.setRowCount(0);
-                String fechaRol = pagoSeleccionado.getPaFechaFin() != null
-                        ? pagoSeleccionado.getPaFechaFin().toString() : "";
                 if (esBonificacion) {
                     List<BonificacionXEmpleado> lista = BonificacionXEmpleado.consultarPorEmpleadoYPagoDP(
-                            sesion.getConexionActiva(), pagoSeleccionado.getIdPago(), detalleEmpleado.getIdEmpleado());
-                    for (BonificacionXEmpleado b : lista) {
-                        String obs = observaciones.getOrDefault(b.getIdBonificacion(), "Estado: " + b.getBeEstado());
-                        modelo.addRow(new Object[]{b.getIdBonificacion(), b.getBonDescripcion(),
-                                fechaRol, String.format(Locale.US, "%.2f", b.getBeValor()), obs});
+                            sesion.getConexionActiva(), pagoSeleccionado.getIdPago(), detalleEmpleado.getIdEmpleado()
+                    );
+                    for (BonificacionXEmpleado item : lista) {
+                        modelo.addRow(new Object[]{
+                            item.getIdBonificacion(), item.getBonDescripcion(),
+                            item.getBeCantidad(), item.getBeValor(), item.getBeEstado()
+                        });
                     }
                 } else {
                     List<DescuentoXEmpleado> lista = DescuentoXEmpleado.consultarPorEmpleadoYPagoDP(
-                            sesion.getConexionActiva(), pagoSeleccionado.getIdPago(), detalleEmpleado.getIdEmpleado());
-                    for (DescuentoXEmpleado d : lista) {
-                        String obs = observaciones.getOrDefault(d.getIdDescuento(), "Estado: " + d.getDeEstado());
-                        modelo.addRow(new Object[]{d.getIdDescuento(), d.getDesDescripcion(),
-                                fechaRol, String.format(Locale.US, "%.2f", d.getDeValor()), obs});
+                            sesion.getConexionActiva(), pagoSeleccionado.getIdPago(), detalleEmpleado.getIdEmpleado()
+                    );
+                    for (DescuentoXEmpleado item : lista) {
+                        modelo.addRow(new Object[]{
+                            item.getIdDescuento(), item.getDesDescripcion(),
+                            item.getDeCantidad(), item.getDeValor(), item.getDeEstado()
+                        });
                     }
                 }
             } catch (IllegalArgumentException ex) {
@@ -325,56 +281,41 @@ public class DialogoAjustesRol extends JDialog {
             }
         }
 
-        private BigDecimal leerValor() {
-            String texto = txtValor.getText() != null ? txtValor.getText().trim().replace(",", ".") : "";
-            if (texto.isEmpty()) {
-                throw new IllegalArgumentException("El valor del ajuste es obligatorio.");
-            }
-            try {
-                return new BigDecimal(texto);
-            } catch (NumberFormatException ex) {
-                throw new IllegalArgumentException("El valor ingresado no es un número válido.");
-            }
-        }
-
-        private void agregar() {
-            Object seleccion = cmbConcepto.getSelectedItem();
-            if (seleccion == null) {
-                mostrarAdvertencia("No hay conceptos activos disponibles en el catálogo.");
+        private void agregarAjuste() {
+            Object seleccionado = cmbConcepto.getSelectedItem();
+            if (seleccionado == null) {
+                mostrarAdvertencia("No existen conceptos activos disponibles para asignar.");
                 return;
             }
             try {
-                BigDecimal valor = leerValor();
-                String codigoConcepto;
+                BigDecimal valor = new BigDecimal(txtValor.getText().trim());
                 boolean ok;
-                if (esBonificacion && seleccion instanceof Bonificacion b) {
-                    codigoConcepto = b.getIdBonificacion();
-                    BonificacionXEmpleado reg = new BonificacionXEmpleado();
-                    reg.setIdPago(pagoSeleccionado.getIdPago());
-                    reg.setIdEmpleado(detalleEmpleado.getIdEmpleado());
-                    reg.setIdBonificacion(codigoConcepto);
-                    reg.setBeValor(valor);
-                    ok = reg.registrarDP(sesion.getConexionActiva());
-                } else if (!esBonificacion && seleccion instanceof Descuento d) {
-                    codigoConcepto = d.getIdDescuento();
-                    DescuentoXEmpleado reg = new DescuentoXEmpleado();
-                    reg.setIdPago(pagoSeleccionado.getIdPago());
-                    reg.setIdEmpleado(detalleEmpleado.getIdEmpleado());
-                    reg.setIdDescuento(codigoConcepto);
-                    reg.setDeValor(valor);
-                    ok = reg.registrarDP(sesion.getConexionActiva());
+                if (esBonificacion && seleccionado instanceof Bonificacion b) {
+                    BonificacionXEmpleado item = new BonificacionXEmpleado();
+                    item.setIdPago(pagoSeleccionado.getIdPago());
+                    item.setIdEmpleado(detalleEmpleado.getIdEmpleado());
+                    item.setIdBonificacion(b.getIdBonificacion());
+                    item.setBeValor(valor);
+                    ok = item.registrarDP(sesion.getConexionActiva());
+                } else if (!esBonificacion && seleccionado instanceof Descuento d) {
+                    DescuentoXEmpleado item = new DescuentoXEmpleado();
+                    item.setIdPago(pagoSeleccionado.getIdPago());
+                    item.setIdEmpleado(detalleEmpleado.getIdEmpleado());
+                    item.setIdDescuento(d.getIdDescuento());
+                    item.setDeValor(valor);
+                    ok = item.registrarDP(sesion.getConexionActiva());
                 } else {
                     return;
                 }
                 if (ok) {
-                    String nota = txtObservacion.getText() != null ? txtObservacion.getText().trim() : "";
-                    if (!nota.isEmpty()) {
-                        observaciones.put(codigoConcepto, nota);
-                    }
                     txtObservacion.setText("");
-                    cargarAsignados();
-                    actualizarDetalleDesdeBD();
+                    cargarAjustes();
+                    refrescarDetalleYCabecera();
+                } else {
+                    mostrarAdvertencia("El concepto seleccionado ya se encuentra asignado a este colaborador en el rol.");
                 }
+            } catch (NumberFormatException ex) {
+                mostrarAdvertencia("Ingrese un valor numérico válido mayor a cero.");
             } catch (IllegalArgumentException ex) {
                 mostrarAdvertencia(ex.getMessage());
             } catch (SQLException ex) {
@@ -382,28 +323,22 @@ public class DialogoAjustesRol extends JDialog {
             }
         }
 
-        private void quitar() {
+        private void quitarAjuste() {
             int fila = tabla.getSelectedRow();
             if (fila < 0) {
-                mostrarAdvertencia("Seleccione un registro de la tabla para quitarlo.");
+                mostrarAdvertencia("Seleccione un ajuste de la tabla para quitarlo.");
                 return;
             }
-            String codigo = String.valueOf(modelo.getValueAt(tabla.convertRowIndexToModel(fila), 0));
-            if (JOptionPane.showConfirmDialog(DialogoAjustesRol.this,
-                    "¿Desea quitar el concepto " + codigo + " del colaborador?",
-                    "Confirmar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-                return;
-            }
+            String codigoConcepto = String.valueOf(modelo.getValueAt(tabla.convertRowIndexToModel(fila), 0)).trim();
             try {
                 boolean ok = esBonificacion
-                        ? BonificacionXEmpleado.eliminarDP(sesion.getConexionActiva(), codigo,
-                                pagoSeleccionado.getIdPago(), detalleEmpleado.getIdEmpleado())
-                        : DescuentoXEmpleado.eliminarDP(sesion.getConexionActiva(), codigo,
-                                pagoSeleccionado.getIdPago(), detalleEmpleado.getIdEmpleado());
+                        ? BonificacionXEmpleado.eliminarDP(sesion.getConexionActiva(), codigoConcepto, pagoSeleccionado.getIdPago(), detalleEmpleado.getIdEmpleado())
+                        : DescuentoXEmpleado.eliminarDP(sesion.getConexionActiva(), codigoConcepto, pagoSeleccionado.getIdPago(), detalleEmpleado.getIdEmpleado());
                 if (ok) {
-                    observaciones.remove(codigo);
-                    cargarAsignados();
-                    actualizarDetalleDesdeBD();
+                    cargarAjustes();
+                    refrescarDetalleYCabecera();
+                } else {
+                    mostrarAdvertencia("No se encontró el ajuste seleccionado.");
                 }
             } catch (IllegalArgumentException ex) {
                 mostrarAdvertencia(ex.getMessage());

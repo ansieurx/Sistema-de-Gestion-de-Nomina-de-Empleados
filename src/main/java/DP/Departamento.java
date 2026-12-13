@@ -33,7 +33,6 @@ public class Departamento {
     }
 
     public boolean registrarDP(Connection conexion) throws SQLException {
-        setDepEstado("ACT");
         validarDatos();
         return DepartamentoMD.insertar(conexion, this);
     }
