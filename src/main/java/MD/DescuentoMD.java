@@ -64,9 +64,9 @@ public class DescuentoMD {
     }
 
     public static boolean existeActivo(Connection conn, String idDescuento) throws SQLException {
-        String sql = "SELECT 1 FROM DESCUENTOS WHERE IDDESCUENTOS = ? AND TRIM(DESESTADO) = 'ACT'";
+        String sql = "SELECT 1 FROM DESCUENTOS WHERE TRIM(IDDESCUENTOS) = TRIM(?) AND TRIM(DESESTADO) = 'ACT'";
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
-            sentencia.setString(1, idDescuento);
+            sentencia.setString(1, idDescuento != null ? idDescuento.trim() : "");
             try (ResultSet resultado = sentencia.executeQuery()) {
                 return resultado.next();
             }

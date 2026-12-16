@@ -47,9 +47,12 @@ public final class EmpleadoXPagoMD {
         List<EmpleadoXPago> lista = new ArrayList<>();
         String sql = "SELECT ep.IDPAGO, ep.IDEMPLEADO, ep.EPSUELDO, ep.EPBONIFICACIONES, "
                 + "ep.EPDESCUENTOS, ep.EPVALORNETO, ep.EPESTADO, "
-                + "e.EMPCEDULA, e.EMPNOMBRE1, e.EMPNOMBRE2, e.EMPAPELLIDO1, e.EMPAPELLIDO2 "
+                + "e.EMPCEDULA, e.EMPNOMBRE1, e.EMPNOMBRE2, e.EMPAPELLIDO1, e.EMPAPELLIDO2, "
+                + "e.EMPBANCO, e.EMPCUENTA, r.ROLDESCRIPCION AS NOMBRE_CARGO, d.DEPNOMBRE AS NOMBRE_DEPARTAMENTO "
                 + "FROM EMPLEADOXPAGOS ep "
                 + "INNER JOIN EMPLEADOS e ON TRIM(ep.IDEMPLEADO) = TRIM(e.IDEMPLEADO) "
+                + "LEFT JOIN ROLES r ON TRIM(e.IDROL) = TRIM(r.IDROL) "
+                + "LEFT JOIN DEPARTAMENTOS d ON TRIM(e.IDDEPARTAMENTOS) = TRIM(d.IDDEPARTAMENTOS) "
                 + "WHERE TRIM(ep.IDPAGO) = TRIM(?) "
                 + "ORDER BY e.EMPAPELLIDO1, e.EMPNOMBRE1, ep.IDEMPLEADO";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -65,10 +68,10 @@ public final class EmpleadoXPagoMD {
 
     public static boolean bloquearEmpleadoEnPago(Connection conn, String idPago, String idEmpleado)
             throws SQLException {
-        String sql = "SELECT 1 FROM EMPLEADOXPAGOS WHERE IDPAGO = ? AND IDEMPLEADO = ? FOR UPDATE";
+        String sql = "SELECT 1 FROM EMPLEADOXPAGOS WHERE TRIM(IDPAGO) = TRIM(?) AND TRIM(IDEMPLEADO) = TRIM(?) FOR UPDATE";
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
-            sentencia.setString(1, idPago);
-            sentencia.setString(2, idEmpleado);
+            sentencia.setString(1, idPago != null ? idPago.trim() : "");
+            sentencia.setString(2, idEmpleado != null ? idEmpleado.trim() : "");
             try (ResultSet resultado = sentencia.executeQuery()) {
                 return resultado.next();
             }
@@ -81,25 +84,38 @@ public final class EmpleadoXPagoMD {
                 WITH montos AS (
                     SELECT
                         COALESCE((SELECT SUM(BEVALOR) FROM BONIFICACIONESXEMPLEADO
-                                  WHERE IDPAGO = ? AND IDEMPLEADO = ?), 0) AS bonificaciones,
+                                  WHERE TRIM(IDPAGO) = TRIM(?) AND TRIM(IDEMPLEADO) = TRIM(?)), 0) AS bonificaciones,
                         COALESCE((SELECT SUM(DEVALOR) FROM DESCUENTOSXEMPLEADOS
-                                  WHERE IDPAGO = ? AND IDEMPLEADO = ?), 0) AS descuentos
+                                  WHERE TRIM(IDPAGO) = TRIM(?) AND TRIM(IDEMPLEADO) = TRIM(?)), 0) AS descuentos
                 )
                 UPDATE EMPLEADOXPAGOS AS detalle
                    SET EPBONIFICACIONES = montos.bonificaciones,
                        EPDESCUENTOS = montos.descuentos,
                        EPVALORNETO = detalle.EPSUELDO + montos.bonificaciones - montos.descuentos
                   FROM montos
-                 WHERE detalle.IDPAGO = ? AND detalle.IDEMPLEADO = ?
+                 WHERE TRIM(detalle.IDPAGO) = TRIM(?) AND TRIM(detalle.IDEMPLEADO) = TRIM(?)
                 """;
+        String pagoLimpio = idPago != null ? idPago.trim() : "";
+        String empLimpio = idEmpleado != null ? idEmpleado.trim() : "";
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
-            sentencia.setString(1, idPago);
-            sentencia.setString(2, idEmpleado);
-            sentencia.setString(3, idPago);
-            sentencia.setString(4, idEmpleado);
-            sentencia.setString(5, idPago);
-            sentencia.setString(6, idEmpleado);
+            sentencia.setString(1, pagoLimpio);
+            sentencia.setString(2, empLimpio);
+            sentencia.setString(3, pagoLimpio);
+            sentencia.setString(4, empLimpio);
+            sentencia.setString(5, pagoLimpio);
+            sentencia.setString(6, empLimpio);
             return sentencia.executeUpdate() == 1;
+        }
+    }
+
+    public static boolean actualizarEstadoPorPago(Connection conn, String idPago, String nuevoEstado)
+            throws SQLException {
+        String sql = "UPDATE EMPLEADOXPAGOS SET EPESTADO = ? "
+                + "WHERE TRIM(IDPAGO) = TRIM(?) AND TRIM(EPESTADO) <> 'ANU'";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, nuevoEstado != null ? nuevoEstado.trim() : "PEND");
+            ps.setString(2, idPago != null ? idPago.trim() : "");
+            return ps.executeUpdate() >= 0;
         }
     }
 
@@ -113,6 +129,10 @@ public final class EmpleadoXPagoMD {
         detalle.setEpValorNeto(rs.getDouble("EPVALORNETO"));
         detalle.setEpEstado(rs.getString("EPESTADO"));
         detalle.setCedulaEmpleado(rs.getString("EMPCEDULA"));
+        detalle.setBancoEmpleado(rs.getString("EMPBANCO"));
+        detalle.setCuentaEmpleado(rs.getString("EMPCUENTA"));
+        detalle.setCargoEmpleado(rs.getString("NOMBRE_CARGO"));
+        detalle.setDepartamentoEmpleado(rs.getString("NOMBRE_DEPARTAMENTO"));
         detalle.setNombreCompletoEmpleado(construirNombreCompleto(
                 rs.getString("EMPNOMBRE1"),
                 rs.getString("EMPNOMBRE2"),

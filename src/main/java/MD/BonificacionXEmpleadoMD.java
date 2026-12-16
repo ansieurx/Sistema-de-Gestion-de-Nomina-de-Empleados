@@ -31,7 +31,7 @@ public final class BonificacionXEmpleadoMD {
 
     public static boolean eliminar(Connection conn, String idBonificacion, String idPago, String idEmpleado)
             throws SQLException {
-        String sql = "DELETE FROM BONIFICACIONESXEMPLEADO WHERE IDPAGO = ? AND IDEMPLEADO = ? AND IDBONIFICACION = ?";
+        String sql = "DELETE FROM BONIFICACIONESXEMPLEADO WHERE TRIM(IDPAGO) = TRIM(?) AND TRIM(IDEMPLEADO) = TRIM(?) AND TRIM(IDBONIFICACION) = TRIM(?)";
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
             fijarClave(sentencia, idPago, idEmpleado, idBonificacion);
             return sentencia.executeUpdate() == 1;
@@ -40,7 +40,7 @@ public final class BonificacionXEmpleadoMD {
 
     public static boolean existeAsignacion(Connection conn, String idBonificacion, String idPago, String idEmpleado)
             throws SQLException {
-        String sql = "SELECT 1 FROM BONIFICACIONESXEMPLEADO WHERE IDPAGO = ? AND IDEMPLEADO = ? AND IDBONIFICACION = ?";
+        String sql = "SELECT 1 FROM BONIFICACIONESXEMPLEADO WHERE TRIM(IDPAGO) = TRIM(?) AND TRIM(IDEMPLEADO) = TRIM(?) AND TRIM(IDBONIFICACION) = TRIM(?)";
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
             fijarClave(sentencia, idPago, idEmpleado, idBonificacion);
             try (ResultSet resultado = sentencia.executeQuery()) {
@@ -55,14 +55,14 @@ public final class BonificacionXEmpleadoMD {
                 SELECT ajuste.IDPAGO, ajuste.IDEMPLEADO, ajuste.IDBONIFICACION, ajuste.BECANTIDAD,
                        ajuste.BEVALOR, ajuste.BEESTADO, concepto.BONDESCRIPCION
                   FROM BONIFICACIONESXEMPLEADO ajuste
-                  INNER JOIN BONIFICACIONES concepto ON ajuste.IDBONIFICACION = concepto.IDBONIFICACION
-                 WHERE ajuste.IDPAGO = ? AND ajuste.IDEMPLEADO = ?
+                  INNER JOIN BONIFICACIONES concepto ON TRIM(ajuste.IDBONIFICACION) = TRIM(concepto.IDBONIFICACION)
+                 WHERE TRIM(ajuste.IDPAGO) = TRIM(?) AND TRIM(ajuste.IDEMPLEADO) = TRIM(?)
                  ORDER BY ajuste.IDBONIFICACION
                 """;
         List<BonificacionXEmpleado> ajustes = new ArrayList<>();
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
-            sentencia.setString(1, idPago);
-            sentencia.setString(2, idEmpleado);
+            sentencia.setString(1, idPago != null ? idPago.trim() : "");
+            sentencia.setString(2, idEmpleado != null ? idEmpleado.trim() : "");
             try (ResultSet resultado = sentencia.executeQuery()) {
                 while (resultado.next()) {
                     ajustes.add(mapear(resultado));
@@ -74,9 +74,9 @@ public final class BonificacionXEmpleadoMD {
 
     private static void fijarClave(PreparedStatement sentencia, String idPago, String idEmpleado,
                                   String codigoConcepto) throws SQLException {
-        sentencia.setString(1, idPago);
-        sentencia.setString(2, idEmpleado);
-        sentencia.setString(3, codigoConcepto);
+        sentencia.setString(1, idPago != null ? idPago.trim() : "");
+        sentencia.setString(2, idEmpleado != null ? idEmpleado.trim() : "");
+        sentencia.setString(3, codigoConcepto != null ? codigoConcepto.trim() : "");
     }
 
     private static BonificacionXEmpleado mapear(ResultSet resultado) throws SQLException {

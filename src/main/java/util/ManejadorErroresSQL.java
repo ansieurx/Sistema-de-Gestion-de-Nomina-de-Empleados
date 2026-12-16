@@ -54,6 +54,11 @@ public class ManejadorErroresSQL {
         if (mensajeMayus.contains("UQ_EMPLEADOS_CEDULA")) {
             return "Ya existe un colaborador registrado con ese número de cédula.";
         }
+        if (mensajeMayus.contains("UQ_CARGAS_CEDULA")
+                || mensajeMayus.contains("UQ_CAR_EMP_CEDULA")
+                || mensajeMayus.contains("CARCEDULA")) {
+            return "La carga ya está registrada";
+        }
         if (mensajeMayus.contains("UQ_EMPLEADOS_MAIL")) {
             return "El correo ya está registrado";
         }

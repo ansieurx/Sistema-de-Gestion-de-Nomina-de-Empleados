@@ -64,9 +64,9 @@ public class BonificacionMD {
     }
 
     public static boolean existeActivo(Connection conn, String idBonificacion) throws SQLException {
-        String sql = "SELECT 1 FROM BONIFICACIONES WHERE IDBONIFICACION = ? AND TRIM(BONESTADO) = 'ACT'";
+        String sql = "SELECT 1 FROM BONIFICACIONES WHERE TRIM(IDBONIFICACION) = TRIM(?) AND TRIM(BONESTADO) = 'ACT'";
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
-            sentencia.setString(1, idBonificacion);
+            sentencia.setString(1, idBonificacion != null ? idBonificacion.trim() : "");
             try (ResultSet resultado = sentencia.executeQuery()) {
                 return resultado.next();
             }

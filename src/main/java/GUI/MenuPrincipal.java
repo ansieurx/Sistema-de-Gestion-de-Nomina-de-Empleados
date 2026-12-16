@@ -251,7 +251,7 @@ public class MenuPrincipal extends JFrame {
     }
 
     private void abrirModuloRolPagos() {
-        if (sesion != null && sesion.esJefe()) {
+        if (sesion == null || !sesion.puedeConsultarRolPagos()) {
             JOptionPane.showMessageDialog(
                     this,
                     "No tiene permisos para esta operación",
@@ -276,9 +276,9 @@ public class MenuPrincipal extends JFrame {
                 1. Archivo -> Salir: cierra la sesión actual de forma segura y regresa al inicio de sesión.
                 2. Cargos: abre directamente la gestión del catálogo de cargos ocupacionales.
                 3. Departamentos: abre directamente la gestión de áreas y su colaborador responsable.
-                4. Colaboradores: registra empleados, actualiza sueldos e inactiva o reintegra personal.
+                4. Colaboradores: registra empleados, actualiza sueldos, inactiva/reintegra personal y gestiona cargas familiares.
                 5. Nómina y Pagos -> Catálogo de Conceptos: consulta o administra bonificaciones y descuentos.
-                6. Nómina y Pagos -> Rol de Pagos: genera roles mensuales ABI y ajusta bonificaciones/descuentos.
+                6. Nómina y Pagos -> Rol de Pagos: genera roles ABI, ajusta conceptos, aprueba/revierte/anula, registra pagos, cierra periodos y exporta PDF.
                 7. Área central: al elegir otra opción, la vista anterior se reemplaza automáticamente.
                 8. Permisos: las acciones de edición se habilitan según su rol de base de datos.
                 """;

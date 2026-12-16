@@ -29,6 +29,12 @@ public class Pago {
     private LocalDate paFechaInicio;
     private LocalDate paFechaFin;
     private String paEstado;
+    private String paUsuarioAprobacion;
+    private LocalDate paFechaAprobacion;
+    private String paMotivoReversion;
+    private LocalDate paFechaPago;
+    private String paCuentaDestino;
+    private boolean paCerrado;
 
     private int cantidadEmpleados;
     private double totalSueldos;
@@ -56,6 +62,9 @@ public class Pago {
         validarConexion(conn);
         validarAnioYMes(anio, mes);
 
+        if (PagoMD.existePeriodoCerrado(conn, anio, mes)) {
+            throw new IllegalArgumentException("El periodo seleccionado ya se encuentra cerrado y no permite cambios.");
+        }
         if (PagoMD.existePeriodoActivo(conn, anio, mes)) {
             throw new IllegalArgumentException("Ya existe un rol de pagos generado para el periodo seleccionado.");
         }
@@ -116,6 +125,9 @@ public class Pago {
         if (pago == null) {
             throw new IllegalArgumentException("El rol de pagos seleccionado no existe.");
         }
+        if (pago.isPaCerrado() || "CER".equals(pago.getPaEstado())) {
+            throw new IllegalArgumentException("El periodo del rol de pagos se encuentra cerrado y no permite modificaciones.");
+        }
         if (!"ABI".equals(pago.getPaEstado())) {
             throw new IllegalArgumentException("Solo se pueden agregar colaboradores a un rol de pagos en estado abierto (ABI).");
         }
@@ -149,6 +161,160 @@ public class Pago {
     public static List<Pago> consultarTodosDP(Connection conn) throws SQLException {
         validarConexion(conn);
         return PagoMD.consultarTodos(conn);
+    }
+
+    /** Aprueba un rol de pagos en estado 'ABI' registrando usuario y fecha de aprobación (HU-11). */
+    public static Pago aprobarRolDP(Connection conn, String idPago, String usuarioAprobacion) throws SQLException {
+        String usuario = limpiarTexto(usuarioAprobacion);
+        if (usuario.isEmpty()) {
+            throw new IllegalArgumentException("El usuario que aprueba el rol es obligatorio.");
+        }
+        return ejecutarCambioEstado(conn, idPago, pago -> {
+            if (!"ABI".equals(pago.getPaEstado())) {
+                throw new IllegalArgumentException("Solo se pueden aprobar roles en estado abierto (ABI).");
+            }
+            PagoMD.aprobar(conn, pago, usuario, LocalDate.now());
+            EmpleadoXPagoMD.actualizarEstadoPorPago(conn, pago.getIdPago(), "APR");
+        });
+    }
+
+    /** Revierte un rol aprobado ('APR') sin pago registrado a estado 'ABI' indicando un motivo (HU-11). */
+    public static Pago revertirRolDP(Connection conn, String idPago, String motivoReversion) throws SQLException {
+        String motivo = limpiarTexto(motivoReversion);
+        if (motivo.isEmpty()) {
+            throw new IllegalArgumentException("Debe indicar el motivo de reversión.");
+        }
+        if (motivo.length() > 110) {
+            motivo = motivo.substring(0, 110);
+        }
+        final String motivoFinal = motivo;
+        return ejecutarCambioEstado(conn, idPago, pago -> {
+            if ("PAG".equals(pago.getPaEstado()) || pago.getPaFechaPago() != null) {
+                throw new IllegalArgumentException("No se puede revertir un rol que ya tiene un pago registrado.");
+            }
+            if (!"APR".equals(pago.getPaEstado())) {
+                throw new IllegalArgumentException("Solo se pueden revertir roles en estado aprobado (APR).");
+            }
+            PagoMD.revertir(conn, pago, motivoFinal);
+            EmpleadoXPagoMD.actualizarEstadoPorPago(conn, pago.getIdPago(), "PEND");
+        });
+    }
+
+    /** Anula un rol de pagos en estado 'ABI', impidiendo modificaciones posteriores (HU-11). */
+    public static Pago anularRolDP(Connection conn, String idPago) throws SQLException {
+        return ejecutarCambioEstado(conn, idPago, pago -> {
+            if (!"ABI".equals(pago.getPaEstado())) {
+                throw new IllegalArgumentException("Solo se pueden anular roles en estado abierto (ABI).");
+            }
+            EmpleadoXPagoMD.actualizarEstadoPorPago(conn, pago.getIdPago(), "ANU");
+            PagoMD.anular(conn, pago);
+        });
+    }
+
+    /** Registra el pago de un rol aprobado ('APR') con fecha y cuenta destino (HU-12). */
+    public static Pago registrarPagoDP(Connection conn, String idPago, LocalDate fechaPago,
+                                       String cuentaDestino) throws SQLException {
+        if (fechaPago == null) {
+            throw new IllegalArgumentException("La fecha de pago es obligatoria.");
+        }
+        String cuenta = limpiarTexto(cuentaDestino);
+        if (cuenta.isEmpty()) {
+            throw new IllegalArgumentException("La cuenta de destino es obligatoria.");
+        }
+        if (cuenta.length() > 50) {
+            throw new IllegalArgumentException("La cuenta de destino no debe superar los 50 caracteres.");
+        }
+        return ejecutarCambioEstado(conn, idPago, pago -> {
+            if ("ABI".equals(pago.getPaEstado())) {
+                throw new IllegalArgumentException("El rol debe estar aprobado");
+            }
+            if (!"APR".equals(pago.getPaEstado())) {
+                throw new IllegalArgumentException("Solo se puede registrar el pago de roles en estado aprobado (APR).");
+            }
+            PagoMD.registrarPago(conn, pago, fechaPago, cuenta);
+            EmpleadoXPagoMD.actualizarEstadoPorPago(conn, pago.getIdPago(), "PAG");
+        });
+    }
+
+    /** Cierra un período mensual si todos sus roles están pagados o anulados (HU-12). */
+    public static void cerrarPeriodoDP(Connection conn, int anio, int mes) throws SQLException {
+        validarConexion(conn);
+        validarAnioYMes(anio, mes);
+
+        List<Pago> rolesPeriodo = PagoMD.consultarPorPeriodo(conn, anio, mes);
+        if (rolesPeriodo.isEmpty()) {
+            throw new IllegalArgumentException("No existen roles de pago generados para el periodo seleccionado.");
+        }
+        if (PagoMD.existePeriodoCerrado(conn, anio, mes)) {
+            throw new IllegalArgumentException("El periodo seleccionado ya se encuentra cerrado.");
+        }
+
+        List<String> pendientes = new java.util.ArrayList<>();
+        int rolesPagados = 0;
+        for (Pago rol : rolesPeriodo) {
+            String estado = rol.getPaEstado();
+            if ("PAG".equals(estado)) {
+                rolesPagados++;
+            } else if (!"ANU".equals(estado)) {
+                pendientes.add("- " + rol.getIdPago() + " (" + rol.getPaDescripcion() + ") - Estado: " + estado);
+            }
+        }
+        if (!pendientes.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "No se puede cerrar el periodo. Roles pendientes por resolver:\n"
+                    + String.join("\n", pendientes)
+            );
+        }
+        if (rolesPagados == 0) {
+            throw new IllegalArgumentException(
+                    "No existen roles pagados (PAG) para cerrar en el periodo seleccionado."
+            );
+        }
+
+        boolean autoCommitOriginal = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+        try {
+            PagoMD.cerrarPeriodo(conn, anio, mes);
+            conn.commit();
+        } catch (SQLException | RuntimeException ex) {
+            conn.rollback();
+            throw ex;
+        } finally {
+            conn.setAutoCommit(autoCommitOriginal);
+        }
+    }
+
+    @FunctionalInterface
+    private interface AccionPago {
+        void ejecutar(Pago pago) throws SQLException;
+    }
+
+    private static Pago ejecutarCambioEstado(Connection conn, String idPago, AccionPago accion) throws SQLException {
+        validarConexion(conn);
+        String codigoPago = limpiarTexto(idPago);
+        if (codigoPago.isEmpty()) {
+            throw new IllegalArgumentException("El código del rol de pagos es obligatorio.");
+        }
+
+        boolean autoCommitOriginal = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+        try {
+            if (!PagoMD.bloquearParaCambioEstado(conn, codigoPago)) {
+                throw new IllegalArgumentException("El rol de pagos seleccionado no existe.");
+            }
+            Pago pago = PagoMD.consultarPorId(conn, codigoPago);
+            if (pago.isPaCerrado() || "CER".equals(pago.getPaEstado())) {
+                throw new IllegalArgumentException("El periodo del rol ya se encuentra cerrado y no permite cambios.");
+            }
+            accion.ejecutar(pago);
+            conn.commit();
+            return PagoMD.consultarPorId(conn, codigoPago);
+        } catch (SQLException | RuntimeException ex) {
+            conn.rollback();
+            throw ex;
+        } finally {
+            conn.setAutoCommit(autoCommitOriginal);
+        }
     }
 
     public static String obtenerNombreMes(int mes) {
@@ -316,5 +482,53 @@ public class Pago {
 
     public void setTotalNeto(double totalNeto) {
         this.totalNeto = totalNeto;
+    }
+
+    public String getPaUsuarioAprobacion() {
+        return limpiarTexto(paUsuarioAprobacion);
+    }
+
+    public void setPaUsuarioAprobacion(String paUsuarioAprobacion) {
+        this.paUsuarioAprobacion = limpiarTexto(paUsuarioAprobacion);
+    }
+
+    public LocalDate getPaFechaAprobacion() {
+        return paFechaAprobacion;
+    }
+
+    public void setPaFechaAprobacion(LocalDate paFechaAprobacion) {
+        this.paFechaAprobacion = paFechaAprobacion;
+    }
+
+    public String getPaMotivoReversion() {
+        return limpiarTexto(paMotivoReversion);
+    }
+
+    public void setPaMotivoReversion(String paMotivoReversion) {
+        this.paMotivoReversion = limpiarTexto(paMotivoReversion);
+    }
+
+    public LocalDate getPaFechaPago() {
+        return paFechaPago;
+    }
+
+    public void setPaFechaPago(LocalDate paFechaPago) {
+        this.paFechaPago = paFechaPago;
+    }
+
+    public String getPaCuentaDestino() {
+        return limpiarTexto(paCuentaDestino);
+    }
+
+    public void setPaCuentaDestino(String paCuentaDestino) {
+        this.paCuentaDestino = limpiarTexto(paCuentaDestino);
+    }
+
+    public boolean isPaCerrado() {
+        return paCerrado;
+    }
+
+    public void setPaCerrado(boolean paCerrado) {
+        this.paCerrado = paCerrado;
     }
 }

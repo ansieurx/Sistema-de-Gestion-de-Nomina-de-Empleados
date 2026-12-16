@@ -74,7 +74,19 @@ public class DialogoAjustesRol extends JDialog {
         raiz.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
 
         JPanel panelNorte = new JPanel(new BorderLayout(6, 6));
-        if (!puedeEditar) {
+        String motivoReversion = pagoSeleccionado != null ? pagoSeleccionado.getPaMotivoReversion() : "";
+        if (!motivoReversion.isEmpty() && "ABI".equalsIgnoreCase(estadoRol)) {
+            JLabel lblMotivo = new JLabel("Motivo de reversión del Jefe: " + motivoReversion);
+            lblMotivo.setOpaque(true);
+            lblMotivo.setBackground(new Color(255, 244, 229));
+            lblMotivo.setForeground(new Color(140, 70, 0));
+            lblMotivo.setFont(new Font("SansSerif", Font.BOLD, 12));
+            lblMotivo.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(new Color(230, 175, 90)),
+                    BorderFactory.createEmptyBorder(6, 8, 6, 8)
+            ));
+            panelNorte.add(lblMotivo, BorderLayout.NORTH);
+        } else if (!puedeEditar) {
             JLabel lblBanner = new JLabel(
                     "Modo solo lectura: el rol se encuentra en estado " + estadoRol + " y no admite modificaciones."
             );
@@ -159,7 +171,6 @@ public class DialogoAjustesRol extends JDialog {
         private final boolean esBonificacion;
         private final JComboBox<Object> cmbConcepto = new JComboBox<>();
         private final JTextField txtValor = new JTextField(10);
-        private final JTextField txtObservacion = new JTextField(20);
         private final JButton btnAgregar = new JButton("Agregar");
         private final JButton btnQuitar = new JButton("Quitar");
 
@@ -186,9 +197,7 @@ public class DialogoAjustesRol extends JDialog {
         private void construir() {
             EstiloFormularioUtil.aplicarTamanoCampo(cmbConcepto, 250);
             EstiloFormularioUtil.aplicarTamanoCampo(txtValor, 160);
-            EstiloFormularioUtil.aplicarTamanoCampo(txtObservacion, 250);
             FiltroEntradaUtil.aplicarDecimal(txtValor, 8, 2);
-            FiltroEntradaUtil.aplicarLongitudMaxima(txtObservacion, 150, true);
 
             JPanel form = new JPanel(new GridBagLayout());
             cmbConcepto.setEditable(false);
@@ -201,7 +210,6 @@ public class DialogoAjustesRol extends JDialog {
             agregarFila(form, gbc, 0, EstiloFormularioUtil.etiquetaObligatoria(
                     esBonificacion ? "Bonificación activa:" : "Descuento activo:"), cmbConcepto);
             agregarFila(form, gbc, 1, EstiloFormularioUtil.etiquetaObligatoria("Valor ($):"), txtValor);
-            agregarFila(form, gbc, 2, EstiloFormularioUtil.etiquetaOpcional("Observación:"), txtObservacion);
 
             JPanel botones = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
             btnAgregar.addActionListener(e -> agregarAjuste());
@@ -232,8 +240,6 @@ public class DialogoAjustesRol extends JDialog {
             cmbConcepto.setEnabled(puedeEditar);
             txtValor.setEnabled(puedeEditar);
             txtValor.setEditable(puedeEditar);
-            txtObservacion.setEnabled(puedeEditar);
-            txtObservacion.setEditable(puedeEditar);
             btnAgregar.setEnabled(puedeEditar);
             btnQuitar.setEnabled(puedeEditar);
         }
@@ -331,7 +337,6 @@ public class DialogoAjustesRol extends JDialog {
                     return;
                 }
                 if (ok) {
-                    txtObservacion.setText("");
                     cargarAjustes();
                     refrescarDetalleYCabecera();
                 } else {

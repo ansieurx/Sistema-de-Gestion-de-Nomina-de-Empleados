@@ -32,6 +32,7 @@ public class VentanaEmpleados extends JPanel {
     private final PanelDatosPersonales personales = new PanelDatosPersonales();
     private final PanelDatosLaborales laborales = new PanelDatosLaborales();
     private final PanelDatosFinancieros financieros = new PanelDatosFinancieros();
+    private final PanelCargasFamiliares cargasFamiliares;
     private final DefaultTableModel modelo = new DefaultTableModel(new String[]{"Código", "Cédula", "Empleado", "Estado"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
@@ -44,11 +45,13 @@ public class VentanaEmpleados extends JPanel {
 
     public VentanaEmpleados(Sesion sesion) {
         this.sesion = sesion;
+        this.cargasFamiliares = new PanelCargasFamiliares(sesion);
         construirInterfaz(); cargarCatalogos(); aplicarPermisos(); cargarDatos(); precargarSiguienteCodigo();
     }
     private void construirInterfaz() {
         JTabbedPane tabs = new JTabbedPane(); tabs.addTab("Datos personales", new JScrollPane(personales));
         tabs.addTab("Datos laborales", new JScrollPane(laborales)); tabs.addTab("Datos financieros", new JScrollPane(financieros));
+        tabs.addTab("Cargas familiares", new JScrollPane(cargasFamiliares));
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) cargarSeleccion(); });
         JPanel botones = new JPanel(new FlowLayout()); JButton nuevo = new JButton("Nuevo / Limpiar"), cerrar = new JButton("Cerrar");
@@ -79,6 +82,7 @@ public class VentanaEmpleados extends JPanel {
         boolean editar = sesion != null && !sesion.esSoloConsulta();
         guardar.setEnabled(editar); actualizar.setEnabled(editar);
         personales.setEditable(editar); laborales.setEditable(editar); financieros.setEditable(editar);
+        cargasFamiliares.setEditable(editar);
         actualizarBotonesEstado(null);
     }
     private void actualizarBotonesEstado(Empleado seleccionado) {
@@ -102,7 +106,9 @@ public class VentanaEmpleados extends JPanel {
     private void cargarDatos() {
         if (sesion == null || sesion.getConexionActiva() == null) return;
         try {
-            refrescarTabla(Empleado.consultarTodosDP(sesion.getConexionActiva()));
+            List<Empleado> todos = Empleado.consultarTodosDP(sesion.getConexionActiva());
+            refrescarTabla(todos);
+            cargasFamiliares.cargarEmpleados(todos);
         } catch (SQLException ex) { ManejadorErroresSQL.mostrarError(this, ex); }
     }
     private void buscar() {
@@ -180,10 +186,11 @@ public class VentanaEmpleados extends JPanel {
         int fila = tabla.getSelectedRow(); if (fila < 0) return;
         Empleado e = empleados.get(tabla.convertRowIndexToModel(fila));
         personales.cargar(e); laborales.cargar(e); financieros.cargar(e);
+        cargasFamiliares.seleccionarEmpleado(e);
         actualizarBotonesEstado(e);
     }
     private void limpiar() {
-        tabla.clearSelection(); personales.limpiar(); laborales.limpiar(); financieros.limpiar(); aplicarPermisos(); precargarSiguienteCodigo();
+        tabla.clearSelection(); personales.limpiar(); laborales.limpiar(); financieros.limpiar(); cargasFamiliares.limpiarFormulario(); aplicarPermisos(); precargarSiguienteCodigo();
     }
     private void precargarSiguienteCodigo() {
         if (sesion == null || sesion.getConexionActiva() == null || sesion.esSoloConsulta()) return;

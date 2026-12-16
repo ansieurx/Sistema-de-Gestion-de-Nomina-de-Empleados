@@ -46,6 +46,24 @@ public class Sesion {
         return "rol_jefe".equalsIgnoreCase(this.rolActivo);
     }
 
+    public boolean puedeAprobarRolPagos() {
+        return "rol_jefe".equalsIgnoreCase(this.rolActivo);
+    }
+
+    public boolean puedeRegistrarPagoYCerrar() {
+        return "rol_jefe".equalsIgnoreCase(this.rolActivo);
+    }
+
+    public boolean puedeConsultarRolPagos() {
+        return "rol_auxiliar".equalsIgnoreCase(this.rolActivo)
+                || "rol_jefe".equalsIgnoreCase(this.rolActivo)
+                || "rol_gerente".equalsIgnoreCase(this.rolActivo);
+    }
+
+    public boolean puedeAdministrarCargas() {
+        return "rol_gerente".equalsIgnoreCase(this.rolActivo);
+    }
+
     public String getUsuario() {
         return usuario;
     }

@@ -31,7 +31,7 @@ public final class DescuentoXEmpleadoMD {
 
     public static boolean eliminar(Connection conn, String idDescuento, String idPago, String idEmpleado)
             throws SQLException {
-        String sql = "DELETE FROM DESCUENTOSXEMPLEADOS WHERE IDPAGO = ? AND IDEMPLEADO = ? AND IDDESCUENTOS = ?";
+        String sql = "DELETE FROM DESCUENTOSXEMPLEADOS WHERE TRIM(IDPAGO) = TRIM(?) AND TRIM(IDEMPLEADO) = TRIM(?) AND TRIM(IDDESCUENTOS) = TRIM(?)";
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
             fijarClave(sentencia, idPago, idEmpleado, idDescuento);
             return sentencia.executeUpdate() == 1;
@@ -40,7 +40,7 @@ public final class DescuentoXEmpleadoMD {
 
     public static boolean existeAsignacion(Connection conn, String idDescuento, String idPago, String idEmpleado)
             throws SQLException {
-        String sql = "SELECT 1 FROM DESCUENTOSXEMPLEADOS WHERE IDPAGO = ? AND IDEMPLEADO = ? AND IDDESCUENTOS = ?";
+        String sql = "SELECT 1 FROM DESCUENTOSXEMPLEADOS WHERE TRIM(IDPAGO) = TRIM(?) AND TRIM(IDEMPLEADO) = TRIM(?) AND TRIM(IDDESCUENTOS) = TRIM(?)";
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
             fijarClave(sentencia, idPago, idEmpleado, idDescuento);
             try (ResultSet resultado = sentencia.executeQuery()) {
@@ -55,14 +55,14 @@ public final class DescuentoXEmpleadoMD {
                 SELECT ajuste.IDPAGO, ajuste.IDEMPLEADO, ajuste.IDDESCUENTOS, ajuste.DECANTIDAD,
                        ajuste.DEVALOR, ajuste.DEESTADO, concepto.DESDESCRIPCION
                   FROM DESCUENTOSXEMPLEADOS ajuste
-                  INNER JOIN DESCUENTOS concepto ON ajuste.IDDESCUENTOS = concepto.IDDESCUENTOS
-                 WHERE ajuste.IDPAGO = ? AND ajuste.IDEMPLEADO = ?
+                  INNER JOIN DESCUENTOS concepto ON TRIM(ajuste.IDDESCUENTOS) = TRIM(concepto.IDDESCUENTOS)
+                 WHERE TRIM(ajuste.IDPAGO) = TRIM(?) AND TRIM(ajuste.IDEMPLEADO) = TRIM(?)
                  ORDER BY ajuste.IDDESCUENTOS
                 """;
         List<DescuentoXEmpleado> ajustes = new ArrayList<>();
         try (PreparedStatement sentencia = conn.prepareStatement(sql)) {
-            sentencia.setString(1, idPago);
-            sentencia.setString(2, idEmpleado);
+            sentencia.setString(1, idPago != null ? idPago.trim() : "");
+            sentencia.setString(2, idEmpleado != null ? idEmpleado.trim() : "");
             try (ResultSet resultado = sentencia.executeQuery()) {
                 while (resultado.next()) {
                     ajustes.add(mapear(resultado));
@@ -74,9 +74,9 @@ public final class DescuentoXEmpleadoMD {
 
     private static void fijarClave(PreparedStatement sentencia, String idPago, String idEmpleado,
                                   String codigoConcepto) throws SQLException {
-        sentencia.setString(1, idPago);
-        sentencia.setString(2, idEmpleado);
-        sentencia.setString(3, codigoConcepto);
+        sentencia.setString(1, idPago != null ? idPago.trim() : "");
+        sentencia.setString(2, idEmpleado != null ? idEmpleado.trim() : "");
+        sentencia.setString(3, codigoConcepto != null ? codigoConcepto.trim() : "");
     }
 
     private static DescuentoXEmpleado mapear(ResultSet resultado) throws SQLException {

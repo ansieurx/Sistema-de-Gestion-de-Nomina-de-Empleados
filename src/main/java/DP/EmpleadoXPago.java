@@ -28,6 +28,10 @@ public class EmpleadoXPago {
 
     private String cedulaEmpleado;
     private String nombreCompletoEmpleado;
+    private String cargoEmpleado;
+    private String departamentoEmpleado;
+    private String bancoEmpleado;
+    private String cuentaEmpleado;
 
     public EmpleadoXPago() {
         this.epEstado = "PEND";
@@ -150,6 +154,10 @@ public class EmpleadoXPago {
             throw new IllegalArgumentException("El rol de pagos seleccionado no existe.");
         }
         Pago pago = PagoMD.consultarPorId(conn, idPago);
+        if (pago.isPaCerrado() || "CER".equals(pago.getPaEstado().trim())) {
+            throw new IllegalArgumentException(
+                    "El periodo del rol de pagos se encuentra cerrado y no permite modificaciones.");
+        }
         if (!"ABI".equals(pago.getPaEstado().trim())) {
             throw new IllegalArgumentException(
                     "No se pueden registrar ni modificar ajustes en un rol de pagos que no esté abierto (ABI).");
@@ -279,5 +287,37 @@ public class EmpleadoXPago {
 
     public void setNombreCompletoEmpleado(String nombreCompletoEmpleado) {
         this.nombreCompletoEmpleado = limpiarTexto(nombreCompletoEmpleado);
+    }
+
+    public String getCargoEmpleado() {
+        return limpiarTexto(cargoEmpleado);
+    }
+
+    public void setCargoEmpleado(String cargoEmpleado) {
+        this.cargoEmpleado = limpiarTexto(cargoEmpleado);
+    }
+
+    public String getDepartamentoEmpleado() {
+        return limpiarTexto(departamentoEmpleado);
+    }
+
+    public void setDepartamentoEmpleado(String departamentoEmpleado) {
+        this.departamentoEmpleado = limpiarTexto(departamentoEmpleado);
+    }
+
+    public String getBancoEmpleado() {
+        return limpiarTexto(bancoEmpleado);
+    }
+
+    public void setBancoEmpleado(String bancoEmpleado) {
+        this.bancoEmpleado = limpiarTexto(bancoEmpleado);
+    }
+
+    public String getCuentaEmpleado() {
+        return limpiarTexto(cuentaEmpleado);
+    }
+
+    public void setCuentaEmpleado(String cuentaEmpleado) {
+        this.cuentaEmpleado = limpiarTexto(cuentaEmpleado);
     }
 }
